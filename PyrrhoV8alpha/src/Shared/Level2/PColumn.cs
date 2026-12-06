@@ -392,7 +392,13 @@ namespace Pyrrho.Level2
             tc = (TableColumn)tc.Apply(cx, table);
             cx.db += (tc.defpos, tc);
             table += (DBObject.LastChange, ppos);
+            var no = ti.names;
+            for (var b = table.First(); b != null; b = b.Next())
+                if (cx.NameFor(b.value()) is string n && !no.Contains(n))
+                    no += (n, (0,b.value()));
+            ti += (ObInfo._Names, no);
             table += (ObInfo._Names, ti.names);
+            table += (DBObject.Infos, table.infos + (cx.role.defpos, ti));
             cx.db += (table.defpos, table);
             if (table is UDType ut)
                 for (var b = ut.methods.First(); b != null; b = b.Next())

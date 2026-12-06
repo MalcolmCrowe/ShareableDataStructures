@@ -221,6 +221,9 @@ namespace Pyrrho.Level2
             : base(Type.PGraphType, pp, cx, s, -1L, Domain.GraphSpec, cx.db.nextStmt)
         {
             iri = s;
+            var ix = iri.LastIndexOf('/');
+            if (ix >= 0)
+                name = iri[(ix + 1)..];
             types = ts;
         }
         public PGraphType(Reader rdr) : base(Type.PGraphType, rdr)
@@ -284,8 +287,8 @@ namespace Pyrrho.Level2
         }
         public override string ToString()
         {
-            var sb = new StringBuilder("PGraphType ");
-            sb.Append(iri); sb.Append('/'); sb.Append(name);
+            var sb = new StringBuilder("PGraphType ");sb.Append(name);
+            sb.Append(' '); sb.Append(iri); sb.Append('/'); 
             var cm = " [";
             for (var b = types.First(); b!=null;b=b.Next())
             {

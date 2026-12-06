@@ -2269,19 +2269,22 @@ namespace Pyrrho.Level4
         internal void AddCatalog(string cn,TypedValue v)
         {
             if (v is TNull || role.catalog[cn] == v)
-                return;
-            var ix = cn.LastIndexOf('/');
-            var lf = "";
-            var rg = cn;
-            if (ix>0)
-            {
-                lf = cn[0..ix];
-                rg = cn[ix..];
-            }
-            var w = AddCatalog(lf, rg, v) ?? throw new DBException("42000",cn,v);
+                return; 
             var ro = role;
             var ca = ro.catalog;
-            ca += (lf, w);
+            if (ca != CTree<string, TypedValue>.Empty)
+            {
+                var ix = cn.LastIndexOf('/');
+                var lf = "";
+                var rg = cn;
+                if (ix > 0)
+                {
+                    lf = cn[0..ix];
+                    rg = cn[ix..];
+                }
+                var w = AddCatalog(lf, rg, v) ?? throw new DBException("42000", cn, v);
+                ca += (lf, w);
+            }
             ca += (cn, v);
             ro += (Role.Catalog, ca);
             db += ro;
@@ -2305,7 +2308,7 @@ namespace Pyrrho.Level4
             var w = role.catalog[lf];
             if (w is TDirectory d && v is TSchema s)
                 return d + (rg, s);
-            else if (w is TSchema ws && v is TTypeSpec t)
+            else if (w is TSchema ws && v is TGraphType t)
                 return ws + (rg, t);
             else if (w is TGraphType h && v is TGraph g)
                 return h + (rg, g);

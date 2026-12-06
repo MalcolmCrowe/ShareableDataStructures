@@ -1778,6 +1778,9 @@ namespace Pyrrho.Level3
             //           if (b.key() is Table s && cx.names[s.NameFor(cx)].Item2 > (((SqlInsert?)cx.exec)?.forNode??e.defpos))
             //               return s.Check(cx, e, ap, dc);
             var nn = ni.names;
+            for (var b = nt.super.First(); b != null; b = b.Next())
+                    if (cx.db.objects[b.key().defpos] is Table ct && ct.infos[cx.role.defpos] is ObInfo ci)
+                        nn += ci.names;
             for (var b = nt.rowType.PositionAt(nt.display); b != null; b = b.Next())
                 if (cx.NameFor(b.key()) is string s)
                 nn += (s, (b.key(),b.key()));
@@ -1792,7 +1795,7 @@ namespace Pyrrho.Level3
                     var dm = (b.value() is SqlLiteral sl) ? sl.domain : b.value().domain;
                     if (b.value() is GqlNode gn)
                         dm = FindOrCreateRefDomain(cx, gn.domain);
-                    var cm = ni.metadata - Qlx.REFERENCES;
+                    var cm = ni.metadata - Qlx.REFERENCES - Qlx.NODETYPE;
                     var cs = cm.ToString();
                     var nc = new PColumn3(r, b.key(), dm, cs, cm, cx.db.nextStmt, cx.db.nextPos, cx, true);
                     r = (Table?)cx.Add(nc)

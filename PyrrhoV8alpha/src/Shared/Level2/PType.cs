@@ -470,6 +470,8 @@ namespace Pyrrho.Level2
             : base(t, nm, dm, un, ns, pp, cx) { }
         protected PType2(PType2 x, Writer wr) : base(x, wr) 
         {
+            if (x.name.Length > 0 && char.IsDigit(x.name[0]))
+                name = wr.Length.ToString();
             under = wr.cx.FixTDb(x.under);
         }
         protected override Physical Relocate(Writer wr)

@@ -1328,7 +1328,9 @@ namespace Pyrrho.Level4
                 ts = cs.GraphTypes(cx);
                 cx.parse = op;
             }
-            else 
+            else if (Match(Qlx.ANY))
+                Next();
+            else
                 ts = ParseNestedGraphTypeSpecification(ts);
             if (cx.parse == ExecuteStatus.Obey)
                 cx.Add(new PGraphType(cx.db.nextPos, cr.ToString(), ts, cx));
@@ -2695,9 +2697,23 @@ namespace Pyrrho.Level4
                     var al = new CTree<Domain, bool>(r, true);
                     Next();
                     al += (ParseLabelClause(dm), true);
-                    r = (ab == Qlx.VBAR) ? new Table(lp, al, cx.role.defpos)
-                        : (Table)(cx.Add(new PType2("" + lp, Domain.NodeType, al, cx.db.nextStmt, cx.db.nextPos, cx))
-                        ?? throw new DBException("42105"));
+                    if (ab == Qlx.VBAR)
+                        r = new Table(lp, al, cx.role.defpos);
+                    else
+                    {
+                        var found = false;
+                        var rr = new Domain(-1L, Qlx.UNDER, al, cx.role.defpos);
+                        for (var nd = cx.role.nodeTypes.First(); !found && nd != null; nd = nd.Next())
+                            if (char.IsDigit(nd.key()[0]) && cx.db.objects[nd.value()] is Table d
+                                && d.kind == Qlx.NODETYPE && d.super.CompareTo(al) == 0)
+                            {
+                                r = d;
+                                found = true;
+                            }
+                        if (!found)
+                            r = (Table)(cx.Add(new PType2("" + lp, Domain.NodeType, al, cx.db.nextStmt, cx.db.nextPos, cx))
+                            ?? throw new DBException("42105"));
+                    }
                 }
             }
             return r;

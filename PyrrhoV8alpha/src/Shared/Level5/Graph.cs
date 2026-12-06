@@ -1750,7 +1750,6 @@ namespace Pyrrho.Level5
             for (var b = graphTypes.First(); b != null; b = b.Next())
             {
                 sb.Append(cm); cm = ","; sb.Append(b.key());
-                sb.Append('='); sb.Append(b.value());
             }
             if (cm==",")
                 sb.Append(']');
@@ -1878,7 +1877,10 @@ namespace Pyrrho.Level5
             sb.Append(iri);
             var cm = " [";
             for (var b = elementTypes.First(); b != null; b = b.Next())
-            { sb.Append(cm); cm = ","; sb.Append(b.ToString()); }
+            { 
+                sb.Append(cm); cm = ","; 
+                sb.Append(b.key()); sb.Append('='); sb.Append(DBObject.Uid(b.value().defpos));
+            }
             sb.Append(']');
             if (graphs != CTree<string,TGraph>.Empty)
             {

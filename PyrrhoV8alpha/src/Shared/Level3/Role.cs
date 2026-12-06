@@ -66,7 +66,7 @@ namespace Pyrrho.Level3
             UnlabelledNodeTypesInfo = -476, //CTree<CTree<string,bool>,long> NodeType by properties
             UnlabelledEdgeTypesInfo = -482; //CTree<CTree<string,bool>,long> EdgeType by properties
         internal CTree<string, TypedValue> catalog =>
-            (CTree<string, TypedValue>)(mem[Catalog] ?? new CTree<string, TypedValue>("", TNull.Value));
+            (CTree<string, TypedValue>)(mem[Catalog] ?? CTree<string, TypedValue>.Empty);
         internal CTree<string, long> dbobjects => 
             (CTree<string, long>)(mem[DBObjects]??CTree<string,long>.Empty);
         public new string? name => (string?)mem[ObInfo.Name];

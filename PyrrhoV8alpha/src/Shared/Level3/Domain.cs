@@ -449,7 +449,7 @@ ColsFrom(Context cx, long dp, CTree<int,long> rt, CTree<long, Domain> rs, CTree<
                 return Names.Empty;
             var r = a.names;
             for (var b = a.super.First(); b != null; b = b.Next())
-                if (b.key() is Table ut)
+                if (cx.db.objects[b.key().defpos] is Table ut)
                     r += ut.AllCols(cx);
             return r;
         }
