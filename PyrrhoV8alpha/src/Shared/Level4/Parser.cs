@@ -2200,9 +2200,9 @@ namespace Pyrrho.Level4
                             {
                                 if (cx.db.objects[d.key()] is TableColumn cc
                                     && cx.db.objects[c.key()] is Table ct
-                                && (cc.domain.elType?.defpos == rd.defpos
-                                      && (se == "" || cc.NameFor(cx) == se)
-                                    || (cc.domain.kind==Qlx.SET && cc.domain.elType?.elType?.defpos==rd.elType?.defpos)))
+                                && ((cc.domain.defpos == rd.defpos
+                                      && (se == "" || cc.NameFor(cx) == se))
+                                    || (cc.domain.kind==Qlx.SET && cc.domain.elType?.defpos==rd.defpos)))
                                 {
                                     found = true;
                                     nn ??= cc.NameFor(cx);
