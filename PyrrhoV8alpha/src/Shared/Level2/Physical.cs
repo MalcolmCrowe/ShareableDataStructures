@@ -193,7 +193,7 @@ namespace Pyrrho.Level2
             return null;
         }
 
-        internal virtual bool NeededFor(BTree<long, Physical> physicals)
+        internal virtual bool NeededFor(Database db,BTree<long, Physical> physicals)
         {
             return !ifNeeded;
         }

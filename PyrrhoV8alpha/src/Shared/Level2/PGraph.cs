@@ -20,11 +20,11 @@ namespace Pyrrho.Level2
     /// </summary>
     internal class PNodeType : PType2
     {
-        internal PNodeType(string nm,PType pt,NodeType dm,Context cx)
+        internal PNodeType(string nm,PType pt,Domain dm,Context cx)
             :base(Type.PNodeType,nm,dm+(ObInfo.Name,nm),dm.super,-1L,pt.ppos,cx)
         { }
-        protected PNodeType(Type t, string nm, NodeType nt, CTree<Domain,bool> un, long ns, long pp, Context cx)
-            : base(t, nm, (NodeType)nt.New(pp, nt.mem + (ObInfo.Name, nm)), un, ns, pp, cx)
+        protected PNodeType(Type t, string nm, Domain nt, CTree<Domain,bool> un, long ns, long pp, Context cx)
+            : base(t, nm, (Domain)nt.New(pp, nt.mem + (ObInfo.Name, nm)), un, ns, pp, cx)
         {
         }
         public PNodeType(string nm, NodeType nt, CTree<Domain,bool> un, long ns, long pp, Context cx,
@@ -42,13 +42,18 @@ namespace Pyrrho.Level2
         {
             return base.Commit(wr, tr);
         }
-        internal override bool NeededFor(BTree<long, Physical> physicals)
+        internal override bool NeededFor(Database db, BTree<long, Physical> physicals)
         {
             if (!ifNeeded)
                 return true;
             for (var b = physicals.First(); b != null; b = b.Next())
-                if (b.value() is Record r && r.tabledefpos == defpos)
+            {
+                if (b.value() is Record r)
+                    if (r.tabledefpos == defpos
+                        || (db.objects[r.tabledefpos] is Domain nt 
+                            && nt.super.Contains(dataType)))
                     return true;
+            }
             return false;
         }
         protected override Physical Relocate(Writer wr)
@@ -69,18 +74,18 @@ namespace Pyrrho.Level2
     {
         public long leavingProperty = -1L;
         public long arrivingProperty = -1L;
-        internal PEdgeType(string nm, PType pt, NodeType dm, Context cx)
+        internal PEdgeType(string nm, PType pt, Domain dm, Context cx)
     : base(Type.PEdgeType, nm, dm + (ObInfo.Name, nm), dm.super, -1L, pt.ppos, cx)
         { }
-        public PEdgeType(string nm, EdgeType nt, CTree<Domain, bool> un, long ns,
+        public PEdgeType(string nm, Domain nt, CTree<Domain, bool> un, long ns,
             long pp, Context cx, bool IfN = false)
             : base(Type.PEdgeType, nm, nt, un, ns, pp, cx) 
         {
             ifNeeded = IfN;
-            nt = (EdgeType)dataType;
-            cx.Add(nt);
-            dataType = nt;
-            nt.AddNodeOrEdgeType(cx);
+            var et = (EdgeType)dataType;
+            cx.Add(et);
+            dataType = et;
+            et.AddNodeOrEdgeType(cx);
         }
         public PEdgeType(Reader rdr) : base(Type.PEdgeType, rdr) 
         { }

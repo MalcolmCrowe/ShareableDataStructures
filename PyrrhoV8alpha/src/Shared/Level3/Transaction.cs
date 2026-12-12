@@ -164,14 +164,14 @@ namespace Pyrrho.Level3
             if (cx == null)
                 return Rollback();
             var cph = BTree<long, Physical>.Empty;
-            var drm = CTree<Domain, bool>.Empty; // Alas, REF domains not needed remain in refTypes, finally removed below
+            var drm = CTree<long, bool>.Empty; // Alas, REF domains not needed remain in refTypes, finally removed below
             for (var b = physicals.First(); b != null; b = b.Next())
             {
                 var cp = b.value();
-                if ((!cp.ifNeeded) || cp.NeededFor(physicals))
+                if ((!cp.ifNeeded) || cp.NeededFor(this,physicals))
                     cph += (b.key(), cp);
                 else if (cp is PDomain pd && pd.element is Domain et)
-                    drm += (et, true);
+                    drm += (et.defpos, true);
             }
             if (cph == BTree<long, Physical>.Empty &&
                 (autoCommit || (cx.rdC.Count == 0 && (cx.db as Transaction)?.etags == null)))
@@ -381,7 +381,7 @@ namespace Pyrrho.Level3
             var r = new Database(wr.cx.db, wr.Length);
             r -= r.nextPos;
             var rs = r.refTypes;
-            if (drm != CTree<Domain, bool>.Empty)
+            if (drm != CTree<long, bool>.Empty)
             {
                 for (var b = drm.First(); b != null; b = b.Next())
                     rs -= b.key();

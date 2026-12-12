@@ -474,6 +474,15 @@ namespace Pyrrho.Level2
                 name = wr.Length.ToString();
             under = wr.cx.FixTDb(x.under);
         }
+        internal static PType2 Create(string nm, Domain dm, CTree<Domain, bool> un, long ns, long pp, Context cx)
+        {
+            return dm.kind switch
+            {
+                Qlx.NODETYPE => new PNodeType(nm, (NodeType)dm, un, ns, pp, cx),
+                Qlx.EDGETYPE => new PEdgeType(nm, (EdgeType)dm, un, ns, pp, cx),
+                _ => new PType2(nm,dm,un,ns,pp,cx)
+            };
+        }
         protected override Physical Relocate(Writer wr)
         {
             return new PType2(this, wr);

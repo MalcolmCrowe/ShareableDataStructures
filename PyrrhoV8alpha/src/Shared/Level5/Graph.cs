@@ -165,7 +165,19 @@ namespace Pyrrho.Level5
                        pp += (bp, true);
                return pp;
            }
-           bool ContainsAll(CTree<long,bool> p)
+        internal override void Change(Context cx)
+        {
+            var nt = cx.db.objects[defpos] as Table ?? throw new PEException("PE20952");
+            var ro = cx.role;
+            var nm = nt.NameFor(cx);
+            if (nt is EdgeType)
+            {
+                ro += (Role.NodeTypes, ro.nodeTypes - nm);
+                ro += (Role.EdgeTypes, ro.edgeTypes + (nm, defpos));
+            }
+            cx.db += ro;
+        }
+        bool ContainsAll(CTree<long,bool> p)
            {
                for (var b = p.First(); b != null; b = b.Next())
                    if (!representation.Contains(b.key()))
@@ -384,7 +396,7 @@ namespace Pyrrho.Level5
            {
                throw new NotImplementedException(); // Node and Edge type do not have a unique base
            }
-           internal override CTree<Domain, bool> OnInsert(Context cx,long ap,BTree<long,object>?m=null, 
+   /*        internal override CTree<Domain, bool> OnInsert(Context cx,long ap,BTree<long,object>?m=null, 
                CTree<TypedValue,bool>? cs = null)
            {
                if (defpos < 0)
@@ -405,7 +417,7 @@ namespace Pyrrho.Level5
                }
                nt = (NodeType)(cx._Ob(nt.defpos) ?? nt);
                return new CTree<Domain,bool>(nt,true);
-           }
+           } */
   /*         internal override Domain MakeUnder(Context cx,DBObject so)
            {
                return (so is NodeType sn) ? ((NodeType)New(defpos, mem + (Under, super + (sn, true)))) : this;
@@ -541,7 +553,7 @@ namespace Pyrrho.Level5
             return Math.Sqrt((x - p) * (x - p) + (y - q) * (y - q));
         } */
     }
-       /// <summary>
+ /*      /// <summary>
        /// For interpretation of labels: because of type renaming the valueType is role-dependent!
        /// left and right can be NodeType defpos (if name is "")
        /// Domain is a node/edge type
@@ -827,7 +839,7 @@ namespace Pyrrho.Level5
                    }
                e = (EdgeType)e.Build(cx, null, 0L, nm.ident, dc);
                return e;
-           } */
+           } *
            internal override CTree<Domain, bool> _NodeTypes(Context cx)
            {
                var r =  base._NodeTypes(cx);
@@ -850,7 +862,7 @@ namespace Pyrrho.Level5
                    { sb.Append(' '); sb.Append(Uid(right)); }
                return sb.ToString();
            }
-       } 
+       } */
     /// <summary>
     /// Structural information about edge connections is copied to subtypes.
     /// </summary>
@@ -1392,7 +1404,7 @@ namespace Pyrrho.Level5
             // if we get to here they both have this as dataType
             return ((TEdge)a).CompareTo((TEdge)b);
         }
-        internal override CTree<Domain, bool> OnInsert(Context cx, long ap, BTree<long, object>? m = null,
+    /*    internal override CTree<Domain, bool> OnInsert(Context cx, long ap, BTree<long, object>? m = null,
             CTree<TypedValue,bool>? cs = null)
         {
             var et = cx._Ob(cx.role.edgeTypes[name]) as EdgeType
@@ -1411,7 +1423,7 @@ namespace Pyrrho.Level5
                 if (b.key() is TConnector tc)
                     et = (EdgeType)et.BuildNodeTypeConnector(cx, tc).Item1;
             return new CTree<Domain, bool>(et, true);
-        }
+        } */
         public override string Describe(Context cx)
         {
             var sb = new StringBuilder();

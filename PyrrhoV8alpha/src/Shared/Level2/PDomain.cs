@@ -232,14 +232,6 @@ namespace Pyrrho.Level2
             }
             return base.Conflicts(db, cx, that, ct);
         }
-        /// <summary>
-        /// A readable version of the Physical
-        /// </summary>
-        /// <returns>the string representation</returns>
-        public override string ToString()
-        {
-            return domain.ToString();       
-        }
         internal override DBObject? Install(Context cx)
         {
             var ro = cx.db.role ?? throw new DBException("42105").Add(Qlx.DOMAIN);
@@ -266,12 +258,38 @@ namespace Pyrrho.Level2
             if (dt.kind == Qlx.REF)
             {
                 if (dt.elType is null) throw new PEException("PE79201");
-                cx.db += (Database.RefTypes, cx.db.refTypes + (dt.elType, dt.defpos));
+                cx.db += (Database.RefTypes, cx.db.refTypes + (dt.elType.defpos, dt.defpos));
             }
             cx.db += ro;
             if (cx.db.mem.Contains(Database.Log))
                 cx.db += (Database.Log, cx.db.log + (ppos, type));
             return dt;
+        }
+        internal override bool NeededFor(Database db, BTree<long, Physical> physicals)
+        {
+            if (!ifNeeded)
+                return true;
+            if (domain.kind != Qlx.REF)
+                return true;
+            if (domain.elType is Domain ed)
+                for (var b = physicals.First(); b != null; b = b.Next())
+                {
+                    if (b.value() is Record r)
+                        for (var c = r.fields.First(); c != null; c = c.Next())
+                            if (c.value() is TRef rf && rf.dataType.elType is Domain rt
+                                && (rt.defpos == domain.elType?.defpos
+                                    || rt.super.Contains(ed)))
+                                return true;
+                }
+            return false;
+        }
+        /// <summary>
+        /// A readable version of the Physical
+        /// </summary>
+        /// <returns>the string representation</returns>
+        public override string ToString()
+        {
+            return domain.ToString();
         }
     }
 

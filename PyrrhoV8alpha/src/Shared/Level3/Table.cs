@@ -1245,15 +1245,13 @@ namespace Pyrrho.Level3
             cx.db += r;
             var md = oi.metadata;
             if (md.Contains(Qlx.NODETYPE))
-            {
-                ro += (Role.NodeTypes, ro.nodeTypes + (NameFor(cx), defpos));
                 r = new NodeType(r.defpos, r.mem + (Kind,Qlx.NODETYPE));
-            }
+            if (r.kind==Qlx.NODETYPE)
+                ro += (Role.NodeTypes, ro.nodeTypes + (NameFor(cx), defpos));
             if (md.Contains(Qlx.EDGETYPE))
-            {
-                ro += (Role.EdgeTypes, ro.edgeTypes + (NameFor(cx), defpos));
                 r = new EdgeType(r.defpos, r.mem + (Kind,Qlx.EDGETYPE));
-            }
+            if (r.kind==Qlx.EDGETYPE)
+                ro += (Role.EdgeTypes, ro.edgeTypes + (NameFor(cx), defpos));
             cx.db += ro;
             cx.db += (Database.Role, ro);
             return r;
@@ -1383,7 +1381,7 @@ namespace Pyrrho.Level3
 
         internal static Domain FindOrCreateRefDomain(Context cx, Domain rd)
         {
-            if (cx.db.refTypes[rd] is long rp && rp != 0L && cx.db.objects[rp] is Domain dd)
+            if (cx.db.refTypes[rd.defpos] is long rp && rp != 0L && cx.db.objects[rp] is Domain dd)
                 return dd;
             var pd = new PDomain(Physical.Type.PDomain, "", Qlx.REF, 0, 0, CharSet.UCS, rd.culture.Name, "",
                 rd, cx.db.nextPos, cx);
@@ -1811,6 +1809,15 @@ namespace Pyrrho.Level3
             return r;
         }
         /// <summary>
+        /// The class of this has changed: update db types, nodeTypes, edgeTypes appropriately
+        /// Called on the old version: new version already in cx.db
+        /// </summary>
+        /// <param name="cx"></param>
+        internal virtual void Change(Context cx) 
+        {
+            // this is a Table: overrides handle UDType, NodeType
+        }
+ /*       /// <summary>
         /// AllowExtra is supposed to compute whether it is possible to add properties to a node or edge. 
         /// We want to prevent this if the target has an & label (when we would not know which nodetype to alter), 
         /// or if the target has committed rows.
@@ -1830,7 +1837,7 @@ namespace Pyrrho.Level3
             if (dc.Count > 0 && nt?.tableRows.First()?.key() is long p && p < Transaction.TransPos)
                 return null;
             return nt;
-        }
+        } */
         internal TableRow? Get(Context cx, TypedValue? id)
         {
             if (id is null)
@@ -1853,7 +1860,7 @@ namespace Pyrrho.Level3
         {
             return new CTree<Domain, bool>(this, true);
         }
-        internal override CTree<Domain, bool> OnInsert(Context cx, long _ap, BTree<long, object>? m = null, CTree<TypedValue, bool>? cs = null)
+    /*    internal override CTree<Domain, bool> OnInsert(Context cx, long _ap, BTree<long, object>? m = null, CTree<TypedValue, bool>? cs = null)
         {
             var nt = this;
             var dn = cx.FindTable(name);
@@ -1874,7 +1881,7 @@ namespace Pyrrho.Level3
                 }
             nt = (Table)(cx._Ob(nt.defpos) ?? nt);
             return new CTree<Domain, bool>(nt, true);
-        }
+        } */
         internal override BTree<long, TableRow> For(Context cx, MatchStatement ms, GqlNode xn, BTree<long, TableRow>? ds)
         {
             var th = (Table)(cx.db.objects[defpos] ?? throw new PEException("PE50001"));

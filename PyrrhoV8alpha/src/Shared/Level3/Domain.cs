@@ -4803,7 +4803,7 @@ ColsFrom(Context cx, long dp, CTree<int,long> rt, CTree<long, Domain> rs, CTree<
                 return "Col" + i;
             return s;
         }
-        internal virtual CTree<Domain, bool> OnInsert(Context cx, long _ap, BTree<long, object>? m = null,
+        internal virtual CTree<Domain, bool> OnInsert(Context cx, /*Domain dm,*/ long _ap, BTree<long, object>? m = null,
             CTree<TypedValue, bool>? cs = null)
         {
             var r = CTree<Domain, bool>.Empty;
@@ -5690,6 +5690,18 @@ ColsFrom(Context cx, long dp, CTree<int,long> rt, CTree<long, Domain> rs, CTree<
                 if (cx.db.objects[b.key()] is Domain d)
                     r += d.FindProps(cx, ident);
             return r;
+        }
+        internal override void Change(Context cx)
+        {
+            var nt = cx.db.objects[defpos] as Table ?? throw new PEException("PE20951");
+      //      cx.db += (Database.Types, cx.db.types - this);
+            var ro = cx.role;
+            var nm = nt.NameFor(cx);
+            if (nt is EdgeType)
+                ro += (Role.EdgeTypes, ro.edgeTypes + (nm, defpos));
+            else if (nt is NodeType)
+                ro += (Role.NodeTypes, ro.nodeTypes + (nm, defpos));
+            cx.db += ro;
         }
  /*       /// <summary>
         /// Generate a row for the Role$Class table: includes a C# class definition,

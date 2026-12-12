@@ -1059,7 +1059,7 @@ namespace Pyrrho.Level3
         {
             return new SqlTypeExpr(dp, m);
         }
-        internal Table? ForExtra(Context cx, BTree<long, object>? m = null, CTree<TypedValue, bool>? cs = null)
+/*        internal Table? ForExtra(Context cx, BTree<long, object>? m = null, CTree<TypedValue, bool>? cs = null)
         {
             m ??= BTree<long, object>.Empty;
             var dc = (CTree<string, QlValue>?)m[GqlNode.DocValue];
@@ -11687,11 +11687,11 @@ cx.obs[high] is not QlValue hi)
         public CTree<long, TGParam> state =>
             (CTree<long, TGParam>)(mem[State] ?? CTree<long, TGParam>.Empty);
         public GqlNode(Ident nm, BList<Ident> ch, Context cx, CTree<string, QlValue> d,
-            CTree<long, TGParam> tgs, Table? dm = null, BTree<long, object>? m = null)
-           : this(cx, nm, ch, d, Fix(nm,tgs), _Type(dm,cx,d,m), m)
+            CTree<long, TGParam> tgs, Domain? dm = null, BTree<long, object>? m = null)
+           : this(cx, nm, ch, d, Fix(nm,tgs), _Type(dm as Table,cx,d,m), m)
         {  }
         internal GqlNode(Context cx, Ident nm, BList<Ident> ch, CTree<string, QlValue> d,
-            CTree<long, TGParam> tgs,Table dm, BTree<long, object>? m = null)
+            CTree<long, TGParam> tgs,Domain dm, BTree<long, object>? m = null)
             : base(nm, nm, ch, cx, dm, _Mem(nm, d, tgs, dm, cx, m))
         {
             if (dm is null && tgs[-(long)Qlx.TYPE] is TGParam tg && cx.names[tg.value].Item2 is long t)
@@ -11754,7 +11754,7 @@ cx.obs[high] is not QlValue hi)
             if (r.defpos<0 && m[Before] is CTree<GqlNode,Qlx> bt)
                 for (var c=bt.First();c!=null;c=c.Next()) // && c.value()==Qlx.ARROWL ?
                     if (c.key() is GqlNode be && be.postCon is TConnector pc)
-                        r = (Table)(pc.rd.elType??throw new PEException("PE42566"));
+                        r = (Table)pc.rd;
             for (var b = cx.role.dbobjects.First(); b != null && r.defpos < 0; b = b.Next())
             {
                 if (cx.db.objects[b.value()] is Table tb && tb.infos[cx.role.defpos] is ObInfo ti)

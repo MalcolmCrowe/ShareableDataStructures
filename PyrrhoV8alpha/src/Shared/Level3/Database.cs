@@ -156,7 +156,7 @@ namespace Pyrrho.Level3
             Prefixes = -375, // CTree<string,long> UDT
             Procedures = -95, // CTree<long,string> Procedure
             Public = -311, // long: always -1L, a dummy user Id
-            RefTypes = -275, // CTree<Domain,long> referenced domain, reference (Domain.kind!=Qlx.REF)
+            RefTypes = -275, // CTree<long,long> referenced domain, reference // objects[key()].kind!=Qlx.REF
             Role = -285, // Role: the current role (e.g. an executable's definer)
             Roles = -60, // CTree<string,long>
             OwnerRole = -291, // long: the owner role for the database
@@ -187,7 +187,7 @@ namespace Pyrrho.Level3
         internal virtual string source => "";
         internal int format => (int)(mem[Format] ?? 0);
         internal CTree<Domain, long> types => (CTree<Domain, long>)(mem[Types]??CTree<Domain, long>.Empty);
-        internal CTree<Domain, long> refTypes => (CTree<Domain, long>)(mem[RefTypes] ?? CTree<Domain, long>.Empty);
+        internal CTree<long, long> refTypes => (CTree<long, long>)(mem[RefTypes] ?? CTree<long, long>.Empty);
         public CTree<Level, long> levels => (CTree<Level, long>)(mem[Levels]??CTree<Level, long>.Empty);
         public BTree<long, Level> cache => (BTree<long, Level>?)mem[LevelUids]??BTree<long,Level>.Empty;
         public DateTime? lastModified => (DateTime?)mem[LastModified];

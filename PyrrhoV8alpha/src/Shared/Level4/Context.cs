@@ -788,7 +788,7 @@ namespace Pyrrho.Level4
             {
                 if (d.kind == Qlx.REF && d.elType is Domain rd
                 && (ob.defpos < Transaction.TransPos || db is Transaction))
-                    db += (Database.RefTypes, db.refTypes + (rd, d.defpos));
+                    db += (Database.RefTypes, db.refTypes + (rd.defpos, d.defpos));
                 db += (Database.Types, db.types + (d,d.defpos));
             }
             db += ob;
@@ -2441,13 +2441,13 @@ namespace Pyrrho.Level4
         }
         internal string? NameFor(long p)
         {
+            string? s = null;
             var ob = _Ob(p);
-            if (ob is null)
-                return null;
-            var s = ob.infos[role.defpos]?.name ??
-                (string?)ob.mem[DBObject._Alias] ??
-                (string?)ob.mem[ObInfo.Name];
-            if (s!=null && s != "")
+            if (ob is not null)
+                s = ob.infos[role.defpos]?.name ??
+                    (string?)ob.mem[DBObject._Alias] ??
+                    (string?)ob.mem[ObInfo.Name];
+            if (s != null && s != "")
                 return s;
             for (var b = names.First(); b != null; b = b.Next())
                 if (b.value().Item2 == p)

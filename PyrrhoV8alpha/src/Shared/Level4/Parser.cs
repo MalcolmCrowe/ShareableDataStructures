@@ -1718,6 +1718,8 @@ namespace Pyrrho.Level4
         /// </summary>
         internal Executable ParseInsertGraph()
         {
+            var op = cx.parsingGQL;
+            cx.parsingGQL = Context.ParsingGQL.Insert;
             if (cx.result is RowSet rs)
                 for (var b = rs.First(); b != null; b = b.Next())
                     if (b.value() is long p && cx.NameFor(p) is string s
@@ -1735,6 +1737,7 @@ namespace Pyrrho.Level4
             // on Commit, see Record(Record,Writer): the NodeOrEdge flag is added in Record()
             var ge = ParseInsertGraphList(sch);
             var st = Executable.Empty;
+            cx.parsingGQL = op;
             var cs = (GraphInsertStatement)cx.Add(new GraphInsertStatement(cx.GetUid(), sch, ge, st));
             return cs;
         }
@@ -1994,6 +1997,7 @@ namespace Pyrrho.Level4
                 var cn = (lxr.val != TNull.Value) ? lxr.val.ToString() : "";
                 var ab = Mustbe(Qlx.LPAREN, Qlx.LBRACK, Qlx.ARROWBASE, Qlx.RARROW, Qlx.ARROWR, Qlx.ARROWL,
                     Qlx.TILDE, Qlx.ARROWBASETILDE, Qlx.RBRACKTILDE);
+                Domain at = ab switch { Qlx.LPAREN or Qlx.ARROWL or Qlx.ARROWR => Domain.NodeType, _ => Domain.EdgeType };
                 if (ln != null && (ab == Qlx.ARROWBASE || ab == Qlx.RARROW || ab == Qlx.ARROWR || ab == Qlx.ARROWL
                     || ab == Qlx.TILDE || ab == Qlx.RBRACKTILDE || ab == Qlx.ARROWBASETILDE))
                     ac = new TConnector(ab, cn, ln.domain);
@@ -2035,9 +2039,9 @@ namespace Pyrrho.Level4
                     if (bound && b.ident != "COLON")
                         throw new DBException("42104", b.ident);
                     Next();
-                    dm = ParseLabelClause((ab == Qlx.LPAREN) ? Domain.NodeType : Domain.EdgeType, true,
+                    dm = ParseLabelClause(at, true,
                         b.ident, (ab == Qlx.LPAREN) ? null : (Table)((ln?.domain) ?? throw new PEException("PE42562")));
-                    if (dm.OnInsert(cx, 0L) is CTree<Domain, bool> ds && ds.Count == 1L && ds.First()?.key() is Domain df
+                    if (dm.OnInsert(cx,/* at,*/ 0L) is CTree<Domain, bool> ds && ds.Count == 1L && ds.First()?.key() is Domain df
                             && df.defpos > 0)
                         dm = df;
                     if (ac is TConnector ad && dm is Table ea && ea.defpos > 0 && ln != null)
@@ -2112,7 +2116,7 @@ namespace Pyrrho.Level4
                     {
                         if (cx.db.objects[c.key()] is TableColumn cc
                             && (se=="" || cc.NameFor(cx)==se)
-                        && cc.domain.elType?.defpos == pc.rd.elType?.defpos)
+                        && cc.domain.elType?.defpos == pc.rd.defpos)
                             found = true;
                     }
                     if (!found)
@@ -2137,7 +2141,7 @@ namespace Pyrrho.Level4
                     {
                         if (cx.db.objects[c.key()] is TableColumn cc
                           && (se == "" || cc.NameFor(cx) == se)
-                        && cc.domain.elType?.defpos == qc.rd.elType?.defpos)
+                        && cc.domain.elType?.defpos == qc.rd.defpos)
                             found = true;
                     }
                     if ((!found) && ln.domain.defpos > 0)
@@ -2196,7 +2200,7 @@ namespace Pyrrho.Level4
                             {
                                 if (cx.db.objects[d.key()] is TableColumn cc
                                     && cx.db.objects[c.key()] is Table ct
-                                && (cc.domain.elType?.defpos == rd.elType?.defpos
+                                && (cc.domain.elType?.defpos == rd.defpos
                                       && (se == "" || cc.NameFor(cx) == se)
                                     || (cc.domain.kind==Qlx.SET && cc.domain.elType?.elType?.defpos==rd.elType?.defpos)))
                                 {
@@ -2339,6 +2343,7 @@ namespace Pyrrho.Level4
             // state M21
             var st = CTree<long, TGParam>.Empty; // for match
             var ab = tok; // LPAREN, ARROWBASE, RARROW, LBRACK, TILDE, ARROWBASETILDE, ARROWL, ARROWR
+            Domain ad = ab switch {Qlx.LPAREN or Qlx.ARROWL or Qlx.ARROWR=>Domain.NodeType,_=>Domain.EdgeType }; 
             var ae = lxr.val;
             lxr.tga = f;
             var ei = new Ident(this);
@@ -2381,7 +2386,7 @@ namespace Pyrrho.Level4
                         r = new GqlReference(cx, b.lp, b.uid, ob, BTree<long, object>.Empty);
             }
             long id = -1L;
-            Table? dm = null;
+            Domain? dm = null;
             var ahead = CList<long>.Empty;
             if (ab == Qlx.LBRACK)
             {
@@ -2439,8 +2444,7 @@ namespace Pyrrho.Level4
                     Next();
                     var s = cx.names[b.ident].Item2;
                     if (s == 0L) throw new DBException("42000");
-                    dm = ParseLabelClause((ab == Qlx.LPAREN) ? Domain.NodeType : Domain.EdgeType, false, b.ident)
-                        ?? Domain.TableType;
+                    dm = ParseLabelClause(ad, false, b.ident);
                     cx.bindings += (b.uid, dm);
                     var di = dm.infos[cx.role.defpos];
                     TGParam.Type pg = (dm.kind == Qlx.ARRAY) ? TGParam.Type.Path
@@ -2486,7 +2490,7 @@ namespace Pyrrho.Level4
                     Mustbe(Qlx.RBRACE);
                 }
                 var al = CTree<Domain, bool>.Empty;
-                if ((dm is GqlLabel || dm.defpos < 0) && dc.Count > 0L)
+                if ((/*dm is GqlLabel || */ dm.defpos < 0) && dc.Count > 0L)
                 {
                     for (var c = (cx.role.nodeTypes?.First())??cx.role.dbobjects?.First(); c != null; c = c.Next())
                         if (cx._Ob(c.value()) is Table t)
@@ -2589,7 +2593,7 @@ namespace Pyrrho.Level4
                 if (po == TNull.Value && Match(Qlx.ARROWL, Qlx.ARROWR))
                     po = new TConnector(tok, "", Domain.TableType);
                 var le = (ln != null && cx.names[ln.ident].Item2 is long pl && pl >= 0L) ? pl : ln?.uid?? -1L;
-                if (r is null)
+                if (r is null && dm is not null)
                 {
                     var ml = m;
                     if (pr != TNull.Value)
@@ -2600,8 +2604,8 @@ namespace Pyrrho.Level4
                     {
                         if (ba == Qlx.RPAREN)
                             if (bf.postCon is TConnector bc 
-                                && (dm is null || bc.rd.elType?.EqualOrStrongSubtypeOf(dm)==true))
-                                dm = (Table)(bc.rd.elType??throw new PEException("PE42564"));
+                                && (dm is null || bc.rd.EqualOrStrongSubtypeOf(dm)==true))
+                                dm = (Table)bc.rd;
                             else if (dm is null || bf.domain.EqualOrStrongSubtypeOf(dm))
                                 dm = (Table)(bf.domain??throw new PEException("PE42565"));
                         ml = ml + (GqlNode.Before, new CTree<GqlNode,Qlx>(bf,tok)) + (SqlValueExpr.Modifier, lt); // ?
@@ -2614,7 +2618,7 @@ namespace Pyrrho.Level4
                         // and for GqlEdge look at available connector information
                         Qlx.RBRACK or Qlx.ARROW or Qlx.RARROWBASE or Qlx.TILDE or Qlx.RBRACKTILDE
                             or Qlx.ARROWBASETILDE
-                                => new GqlEdge(b, BList<Ident>.Empty, cx, dc, st, dm??Domain.TableType, ml),
+                                => new GqlEdge(b, BList<Ident>.Empty, cx, dc, st, dm as Table??Domain.TableType, ml),
                         _ => throw new DBException("42000", ab).Add(Qlx.MATCH_STATEMENT, new TChar(ab.ToString()))
                     };
                     if (wh is not null)
@@ -2661,17 +2665,17 @@ namespace Pyrrho.Level4
             lxr.tgs = og;
             return (r, svg, tgs);
         }
-        Table ParseLabelClause(Table dm, bool create = true, string? a = null, Table? lt = null, Table? at = null)
+        Domain ParseLabelClause(Domain dm, bool create = true, string? a = null, Table? lt = null, Table? at = null)
         {
             var lp = LexLp();
             var id = new Ident(this);
             Mustbe(Qlx.Id);
             PType pt;
-            Table r = cx.FindTable(id.ident) ?? Domain.NodeType;
+            Domain r = cx.FindTable(id.ident) ?? dm;
             if (r.defpos < 0 && create && Match(Qlx.DOUBLEARROW, Qlx.IMPLIES, Qlx.COLON))
             {
                 Next();
-                pt = new PType2(id.ident, Domain.TypeSpec, ParseTypeReferenceList(Qlx.COMMA), cx.db.nextStmt, cx.db.nextPos, cx);
+                pt = PType2.Create(id.ident, r, ParseTypeReferenceList(Qlx.COMMA), cx.db.nextStmt, cx.db.nextPos, cx);
                 var nt = (Table)(cx.Add(pt) ?? throw new DBException("42105"));
                 r = (Table)cx._Add(nt.Relocate(pt.defpos));
                 var ab = tok;
@@ -2681,15 +2685,16 @@ namespace Pyrrho.Level4
                     Next();
                     al += (ParseLabelClause(dm), true);
                     r = (ab == Qlx.VBAR) ? new Table(lp, al, cx.role.defpos)
-                        : (Table)(cx.Add(new PType2("" + lp, Domain.NodeType, al, cx.db.nextStmt, cx.db.nextPos, cx))
+                        : (Table)(cx.Add(PType2.Create("" + lp, r, al, cx.db.nextStmt, cx.db.nextPos, cx))
                         ?? throw new DBException("42105"));
                 }
             }
-            else  if (r.defpos<0)
+            else  if (r.defpos<0 && cx.parsingGQL==Context.ParsingGQL.Insert)
             {
-                r = (Table)cx.Add(new GqlLabel(id.lp, id.uid, id.ident, cx));
+                r = (Table)(cx.Add(PType2.Create(id.ident, dm, CTree<Domain,bool>.Empty, cx.db.nextStmt, cx.db.nextPos, cx)) ?? throw new DBException("42105"));
                 cx.bindings += (id.uid, r);
-            } else
+            } 
+            else
             {
                 var ab = tok;
                 while (Match(Qlx.VBAR, Qlx.AMPERSAND))
@@ -2711,7 +2716,7 @@ namespace Pyrrho.Level4
                                 found = true;
                             }
                         if (!found)
-                            r = (Table)(cx.Add(new PType2("" + lp, Domain.NodeType, al, cx.db.nextStmt, cx.db.nextPos, cx))
+                            r = (Table)(cx.Add(PType2.Create("" + lp, r, al, cx.db.nextStmt, cx.db.nextPos, cx))
                             ?? throw new DBException("42105"));
                     }
                 }
@@ -2956,9 +2961,14 @@ namespace Pyrrho.Level4
                                 }
             for (var b = gs.First(); b != null; b = b.Next())
                 if (b.value() is TGParam g && g.value != "" && b.key()>=Transaction.Analysing
-                    && cx.obs[g.uid] is DBObject sn && !re.Contains(sn.defpos) && !g.IsBound(cx))
+                    && !g.IsBound(cx))
                 {
-                    var dr = (sn is Domain d)?d:sn.domain;
+                    var dr = Domain.Char;
+                    if (cx.obs[g.uid] is DBObject sn)
+                    {
+                        if (re.Contains(sn.defpos)) continue;
+                        dr = (sn is Domain d) ? d : sn.domain;
+                    }
                     var gp = g.uid;
                     if (g.type.HasFlag(TGParam.Type.Type))
                         dr = Domain.Char;
@@ -2977,6 +2987,7 @@ namespace Pyrrho.Level4
             }
             var nd = ((rt==CTree<int,long>.Empty)?Domain.Row:new Domain(-1L, cx, Qlx.TABLE, re, rt, (int)rt.Count))
                 + (ObInfo._Names, ns) +(MatchStatement.GDefs,gs);
+            cx.names += ns;
             var ers = new BindingRowSet(cx, cx.GetUid(), nd);
             return ((BindingRowSet)cx.Add(ers), ns);
         }
@@ -3396,11 +3407,38 @@ namespace Pyrrho.Level4
                         var (ss, mu) = ParseMetadata(Qlx.TYPE, m);
                         st += ss; mv += mu;
                     }
+                    var tr = (Transaction)cx.db;
+                    tb = (Table)(cx.db.objects[tb.defpos] ?? throw new PEException("PE30961"));
+                    if (mv.Contains(Qlx.NODETYPE) &&
+                        tr.physicals[tb.defpos] is PType2 pt)
+                    {
+                        var ph = tr.physicals[tb.defpos];
+                        mv -= Qlx.NODETYPE;
+                        tb = new NodeType(tb.defpos, tb.mem + (Domain.Kind, Qlx.NODETYPE));
+                        tb.AddNodeOrEdgeType(cx);
+                        var np = new PNodeType(tb.name, pt, (UDType)tb, cx);
+                        cx.db += (Transaction.Physicals, tr.physicals + (tb.defpos,np));
+                        tb.Change(cx);
+                    }
+                    if (mv.Contains(Qlx.EDGETYPE) &&
+                        tr.physicals[tb.defpos] is PType2 pu)
+                    {
+                        var ph = tr.physicals[tb.defpos];
+                        mv -= Qlx.EDGETYPE;
+                        tb = new EdgeType(tb.defpos, tb.mem + (Domain.Kind, Qlx.EDGETYPE));
+                        tb.AddNodeOrEdgeType(cx);
+                        var np = new PEdgeType(tb.name, pu, (UDType)tb, cx);
+                        cx.db += (Transaction.Physicals, tr.physicals + (tb.defpos, np));
+                        tb.Change(cx);
+                    }
                     if (mv.md.Count == 0L)
                         mv = TMetadata.Empty;
                     if (mv != TMetadata.Empty)
+                    {
                         tb = (Table)(cx.Add(new PMetadata(typename.ident, 0L, tb, st, mv, nst, cx.db.nextPos, cx))
                             ?? throw new PEException("PE070751"));
+                        tb.Change(cx);
+                    }
                     sm += mv;
                 }
             }
@@ -4874,7 +4912,7 @@ namespace Pyrrho.Level4
             else
             {
                 var np = cx.db.nextPos;
-                var rd = (cx.db.refTypes[ct] is long rp && rp != 0L) ? cx._Ob(rp) as Domain
+                var rd = (cx.db.refTypes[ct.defpos] is long rp && rp != 0L) ? cx._Ob(rp) as Domain
                     : (Domain?)cx.Add(new PDomain(Physical.Type.PDomain, "", Qlx.REF, 0, 0, CharSet.UCS,
                     ct.culture.Name, "", ct, cx.db.nextPos, cx));
                 if (rd is null) throw new PEException("PE33611");

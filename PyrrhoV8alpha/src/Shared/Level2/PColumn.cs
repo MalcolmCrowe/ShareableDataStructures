@@ -743,7 +743,7 @@ namespace Pyrrho.Level2
             md -= Qlx.CONNECTING;
             return (ds, opt, g, dv, flags, refIndex, keymap, arrow, md);
         }
-        internal override bool NeededFor(BTree<long, Physical> physicals)
+        internal override bool NeededFor(Database db,BTree<long, Physical> physicals)
         {
             if (!ifNeeded)
                 return true;

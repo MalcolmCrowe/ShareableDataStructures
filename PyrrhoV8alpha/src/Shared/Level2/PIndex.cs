@@ -95,7 +95,7 @@ namespace Pyrrho.Level2
                 if (!Committed(wr, reference)) return reference;
             return -1;
         }
-        internal override bool NeededFor(BTree<long, Physical> physicals)
+        internal override bool NeededFor(Database db,BTree<long, Physical> physicals)
         {
             if (!ifNeeded)
                 return true;
