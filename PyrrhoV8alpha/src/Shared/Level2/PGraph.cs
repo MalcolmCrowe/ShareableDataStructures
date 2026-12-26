@@ -20,6 +20,9 @@ namespace Pyrrho.Level2
     /// </summary>
     internal class PNodeType : PType2
     {
+        internal PNodeType(long pp, Context cx) // unlabelled node type
+            : this("", Domain.NodeType, CTree<Domain,bool>.Empty, cx.db.nextStmt, pp, cx)
+        {}
         internal PNodeType(string nm,PType pt,Domain dm,Context cx)
             :base(Type.PNodeType,nm,dm+(ObInfo.Name,nm),dm.super,-1L,pt.ppos,cx)
         { }

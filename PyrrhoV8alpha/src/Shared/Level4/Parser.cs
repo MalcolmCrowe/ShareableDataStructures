@@ -2047,6 +2047,8 @@ namespace Pyrrho.Level4
                     if (ac is TConnector ad && dm is Table ea && ea.defpos > 0 && ln != null)
                         ac = ea.PreConnect(cx, ab, ln.domain, ad.cn);
                 }
+                else if (!cx.names.Contains(b.ident)) // unlabelled node
+                    dm = (Domain)(cx.Add(new PNodeType(cx.db.nextPos, cx)) ?? throw new DBException("42105"));
                 var dc = CTree<string, QlValue>.Empty;
                 CTree<long, bool>? wh = null;
                 dm ??= Domain.TableType;
@@ -2163,7 +2165,7 @@ namespace Pyrrho.Level4
                         (Table)(dm??throw new PEException("PE42563")), m)
                         : new GqlEdge(nb, BList<Ident>.Empty, cx, dc, lxr.tgs,
                          (Table)(dm??throw new PEException("PE42568")), m + (SqlValueExpr.Modifier, ab));
-                if (GqlNode._Type((Table)r.domain, cx, r.docValue, BTree<long,object>.Empty) is Domain dr && dr != r.domain)
+                if (GqlNode._Type(r.domain, cx, r.docValue, BTree<long,object>.Empty) is Domain dr && dr != r.domain)
                 {
                     r += (DBObject._Domain, dr);
                     r = (GqlNode)cx.Add(r);
@@ -2290,6 +2292,8 @@ namespace Pyrrho.Level4
                             if (nn != " Null" && !found)
                             {
                                 var rt = cx.db.objects[rn?.domain?.defpos ?? -1L] as Table ?? throw new PEException("PE54831");
+                                if (rt.defpos <= 0L)
+                                    rt = (Table)(cx.Add(new PNodeType(cx.db.nextPos, cx)) ?? throw new DBException("42105"));
                                 var np = rt.names[nn].Item2;
                                 if (np <= 0L)
                                 {
@@ -2305,6 +2309,10 @@ namespace Pyrrho.Level4
                             if (rn == null) throw new PEException("PE44362");
                             rn += (GqlNode.DocValue, rn.docValue + (r.domain.name, r));
                             rn += (GqlNode.Before, new CTree<GqlNode,Qlx>(r,nw)); // ?
+                            var sa = r.after ?? CTree<GqlNode, Qlx>.Empty;
+                            r += (GqlNode.After, sa + (rn, nw)); //?
+                            cx.obs += (r.defpos, r);
+                            svg += (r.defpos, r);
                             rn += (GqlNode.PreCon, ac);
                         }
                     }
@@ -2490,7 +2498,28 @@ namespace Pyrrho.Level4
                     Mustbe(Qlx.RBRACE);
                 }
                 var al = CTree<Domain, bool>.Empty;
-                if ((/*dm is GqlLabel || */ dm.defpos < 0) && dc.Count > 0L)
+                if (dm.defpos < 0)
+                {
+                    for (var c = cx.db.unlabelledNodeTypes?.First(); c != null; c = c.Next())
+                        for (var e = c.value().First(); e != null; e = e.Next())
+                            if (cx._Ob(e.key()) is Table t)
+                            {
+                                for (var d = dc.First(); d != null; d = d.Next())
+                                    if (!c.key().Contains(d.key()))
+                                        goto skip;
+                                for (var d = al.First(); d != null; d = d.Next())
+                                    if (t.EqualOrStrongSubtypeOf(d.key()))
+                                        goto skip;
+                                al += (t, true);
+                            skip:;
+                            }
+                    if (al.Count > 0L)
+                        if (al.Count == 1L)
+                            dm = (Table?)al.First()?.key();
+                        else // make a union type
+                            dm = (Domain)cx.Add(new Domain(cx.GetUid(), al, cx.role.defpos));
+                }
+                if ((dm is null || dm.defpos<0) &&  dc.Count > 0L)
                 {
                     for (var c = (cx.role.nodeTypes?.First())??cx.role.dbobjects?.First(); c != null; c = c.Next())
                         if (cx._Ob(c.value()) is Table t)
@@ -2520,7 +2549,7 @@ namespace Pyrrho.Level4
                         if (al.Count == 1L)
                             dm = (Table?)al.First()?.key();
                         else
-                            dm = new Table(-1L, al, cx.role.defpos);
+                            dm = (Domain)cx.Add(new Domain(cx.GetUid(), al, cx.role.defpos)); 
                 }
                 if (dc.Count==0L && bf!=null && ab!=Qlx.LBRACK && dm==Domain.TableType) // limit dm by arrow (ab,ae)?
                 {
@@ -2564,7 +2593,7 @@ namespace Pyrrho.Level4
                 }
          //       cx.defs -= cx.sD-1;
                 st += lxr.tgs;
-                TypedValue pr = TNull.Value;
+                TypedValue pr = bf?.postCon ?? TNull.Value;
                 dm ??=cx.obs[cx.names[b.ident].Item2]?.domain as Table;
                 dm ??= cx.obs[(cx.obs[cx.names[b.ident].Item2]?.domain as TableRowSet)?.target ?? -1L] as Table;
                 var ed = cx.db.objects[dm?.defpos??-1L] as Table?? r?.domain as Table;
@@ -4427,6 +4456,7 @@ namespace Pyrrho.Level4
                             Mustbe(Qlx.ALWAYS);
                             Mustbe(Qlx.AS);
                             var g = Generation.No;
+                            Match(Qlx.RECORD);
                             if (Match(Qlx.ROW))
                             {
                                 Next();
@@ -4436,7 +4466,12 @@ namespace Pyrrho.Level4
                                     Qlx.END => Generation.RowEnd,
                                     _ => Generation.No
                                 };
-                            } else
+                            } else if (Match(Qlx.RECORD))
+                            {
+                                Next();
+                                g = Generation.Serial;
+                            }
+                            else 
                             {
                                 g = Generation.Expression;
                                 var gs = lxr.start;

@@ -2,6 +2,7 @@ using Pyrrho.Common;
 using Pyrrho.Level2;
 using Pyrrho.Level4;
 using Pyrrho.Level5;
+using System.ComponentModel.Design;
 using System.Text;
 
 // Pyrrho Database Engine by Malcolm Crowe at the University of the West of Scotland
@@ -395,7 +396,7 @@ namespace Pyrrho.Level3
     /// <summary>
     /// Generation.Default supports use of general Value expressions in TableColumn default metadata
     /// </summary>
-    internal enum Generation { No, Expression, Default, RowStart, RowEnd };
+    internal enum Generation { No, Expression, Default, Serial, RowStart, RowEnd };
      /// <summary>
     /// This is a type of Selector that corresponds to subColumn that is specified in a constraint
     /// and so must be realised in the physical infrastructure. 
@@ -462,6 +463,7 @@ namespace Pyrrho.Level3
         internal readonly long prev;
         internal readonly long subType;
         internal readonly Level classification;
+        internal readonly long ser;
         internal readonly CTree<long, TypedValue> vals;
         internal static TableRow Any = new (-1L); // creates a dummy TableRow for TPath
         public TableRow(Record rc, Context cx)
@@ -476,6 +478,7 @@ namespace Pyrrho.Level3
             ppos = rc.ppos;
             prev = rc.ppos;
             vals = rc.fields;
+            ser = 0L;
         }
         public TableRow(Update up, Context cx, TableRow? old, Level? lv=null)
         {
@@ -488,6 +491,7 @@ namespace Pyrrho.Level3
             subType = up.subType;
             ppos = up.ppos;
             prev = up.prev;
+            ser = old?.ser ?? 0L;
             var v = old?.vals??CTree<long,TypedValue>.Empty;
             for (var b = up.fields.First(); b != null; b = b.Next())
                 if (b.value() == TNull.Value)
@@ -505,9 +509,10 @@ namespace Pyrrho.Level3
             ppos = r.ppos;
             subType = r.subType;
             prev = r.prev;
+            ser = r.ser;
             vals = vs;
         }
-        internal TableRow(TableRow r, long tp, CTree<long, TypedValue> vs)
+        internal TableRow(TableRow r, long tp, long sr, CTree<long, TypedValue> vs)
         {
             defpos = r.defpos;
             time = r.time; user = r.user;
@@ -516,8 +521,10 @@ namespace Pyrrho.Level3
             ppos = r.ppos;
             subType = r.subType;
             prev = r.prev;
+            ser = sr;
             vals = vs;
         }
+        // called in TargetCursor
         internal TableRow(long dp,Table tb,Cursor c)
         {
             defpos = dp;
@@ -526,6 +533,7 @@ namespace Pyrrho.Level3
             classification = tb.classification;
             tabledefpos = tb.defpos;
             vals = c.values;
+            ser = 0L;
         }
         internal TableRow(long vp,CTree<long,TypedValue>? vs=null)
         {
@@ -541,6 +549,7 @@ namespace Pyrrho.Level3
             ppos = dp;
             prev = pp;
             vals = vs;
+            ser = 0L;
         }
         internal TableRow(long dp,long pp,long tp,CTree<long,TypedValue> vs)
         {
@@ -553,6 +562,7 @@ namespace Pyrrho.Level3
             ppos = dp;
             prev = pp;
             vals = vs;
+            ser = 0L;
         }
         internal TableRow(TableRow x,long un,long was,long now)
         {
@@ -564,31 +574,14 @@ namespace Pyrrho.Level3
             prev = x.prev;
             subType = un;
             classification = x.classification;
+            ser = x.ser;
             vals = x.vals;
             if (x.vals[was] is TypedValue tv)
                 vals = vals - was + (now, tv);
         }
-        public static TableRow operator+(TableRow r,(long,TypedValue)x)
-        {
-            return new TableRow(r, r.vals + x);
-        }
         public static TableRow operator-(TableRow r,long p)
         {
             return new TableRow(r, r.vals -p);
-        }
-        internal TableRow Check(Domain dm,Context cx)
-        {
-            var vs = vals;
-            for (var b = dm.First(); b != null; b = b.Next())
-            {
-                var p = b.value();
-                var dv = dm.representation[p] ?? Domain.Ref;
-                if (vs[p] is not TypedValue v)
-                    throw new DBException("22G0Y", cx.NameFor(p)??"");
-                if (v != TNull.Value && !v.dataType.EqualOrStrongSubtypeOf(dv))
-                    throw new PEException("PE10704");
-            }
-            return this;
         }
         internal Context Cascade(Context _cx, TableActivation cx, CTree<long,TypedValue>?u = null)
         {
@@ -672,8 +665,8 @@ namespace Pyrrho.Level3
         {
             var sb = new StringBuilder();
             if (subType >= 0 && cx.NameFor(subType) is string ns)
-                sb.Append(ns);//.Trim(':'));
-            else if (cx._Ob(tabledefpos) is Table tb)
+                return new TChar(ns);//.Trim(':'));
+            if (cx._Ob(tabledefpos) is Table tb)
             {
                 for (var b = tb.subtypes.First(); b != null; b = b.Next())
                 {
@@ -711,6 +704,7 @@ namespace Pyrrho.Level3
             sb.Append(DBObject.Uid(tabledefpos));
             sb.Append(" Prev=");sb.Append(DBObject.Uid(prev));
             sb.Append(" Time=");sb.Append(new DateTime(time));
+            sb.Append(" Ser="); sb.Append(ser);
             return sb.ToString();
         }
         public bool Equals(TableRow? other)

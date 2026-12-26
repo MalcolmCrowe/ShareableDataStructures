@@ -1249,7 +1249,8 @@ namespace Pyrrho.Level4
                 var nk = done[k]?.defpos ?? k;
                 var tr = b.value();
                 var np = Replaced(tr.tabledefpos);
-                var nr = new TableRow(tr,np,ReplacedTlV(tr.vals)); 
+                var tb = db.objects[tr.tabledefpos] as Table ?? throw new PEException("PE71701");
+                var nr = new TableRow(tr,np,tr.ser, ReplacedTlV(tr.vals)); 
                 if (k!=nk || b.value() != nr)
                    rs = rs - k + (k, nr);
             }

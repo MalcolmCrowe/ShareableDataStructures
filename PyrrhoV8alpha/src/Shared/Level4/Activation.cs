@@ -514,7 +514,7 @@ namespace Pyrrho.Level4
                         var st = rc.subType;
                         newRow = ReferenceColumns(tgc, newRow);
                         Record r;
-                        if (level != Level.D)
+                        if (level != Level.D || st>0L)
                             r = new Record3(table.defpos, newRow, st, level, np, _cx);
                         else
                             r = new Record(table.defpos, newRow, np, _cx);

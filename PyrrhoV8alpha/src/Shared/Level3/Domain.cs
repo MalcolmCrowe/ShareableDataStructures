@@ -5560,6 +5560,9 @@ ColsFrom(Context cx, long dp, CTree<int,long> rt, CTree<long, Domain> rs, CTree<
         internal UDType(long lp, long dp, string nm, Table dt, BTree<long, object> m, Context cx)
     : base(dp, _Mem(nm, lp, dt, m, cx))
         { }
+        public UDType(Ident pn, CTree<Domain, bool> u, long dp, long role)
+    : base(dp, new BTree<long,object>(Alts,u) + (Kind, Qlx.UNION) + (Infos,new BTree<long,ObInfo>(role,new ObInfo(pn.ident))))
+        { }
         static BTree<long, object> _Mem(string nm, long lp, Table dt, BTree<long, object> m, Context cx)
         {
             var r = m + dt.mem + (Kind, Qlx.NODETYPE);
@@ -5599,7 +5602,6 @@ ColsFrom(Context cx, long dp, CTree<int,long> rt, CTree<long, Domain> rs, CTree<
             r += (_Domain, new Domain(cx, rs, rt, ds, new BTree<long, ObInfo>(cx.role.defpos, oi)));
             return r;
         }
-
         public static UDType operator +(UDType et, (long, object) x)
         {
             var d = et.depth;
@@ -5847,11 +5849,11 @@ ColsFrom(Context cx, long dp, CTree<int,long> rt, CTree<long, Domain> rs, CTree<
         {
             if (defpos == dt.defpos)
                 return true;
-            if (dt.defpos < 0 && kind == dt.kind || (kind == Qlx.EDGETYPE && dt.kind == Qlx.NODETYPE))
+            if (dt.defpos < 0 && (kind == dt.kind || (kind == Qlx.EDGETYPE && dt.kind == Qlx.NODETYPE)))
                 return true;
-            if (dt.kind == Qlx.UNION && dt.mem[Under] is CTree<Domain,bool>un)
+            if (dt.kind == Qlx.UNION)
             {
-                for (var b = un.First(); b != null; b = b.Next())
+                for (var b = dt.alts.First(); b != null; b = b.Next())
                     if (b.key() is Domain dm && EqualOrStrongSubtypeOf(dm))
                         return true;
                 return false;

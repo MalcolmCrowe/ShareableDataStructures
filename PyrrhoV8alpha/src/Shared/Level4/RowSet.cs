@@ -5596,6 +5596,9 @@ namespace Pyrrho.Level4
                                     cx.values += (tc.defpos, v);
                                     break;
                                 }
+                            case Generation.Serial:
+                                cx.values += (tc.defpos, new TInt(t.serial));
+                                break;
                             case Generation.Expression:
                                 {
                                     if (vs[tc.defpos] is TypedValue vt && vt != TNull.Value)

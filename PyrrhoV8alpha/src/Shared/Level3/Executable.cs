@@ -4555,8 +4555,11 @@ namespace Pyrrho.Level3
                                                 var ns = n4.tableRow.vals;
                                                 var tb = (Table)gb.domain;
                                                 if (nc is TNode c4)
-                                                { 
-                                                    var rf = new TRef(c4.defpos, Table.FindOrCreateRefDomain(cx, c4.dataType));
+                                                {
+                                                    var dn = c4.dataType.EqualOrStrongSubtypeOf(oc.rd)?
+                                                        Table.FindOrCreateRefDomain(cx,oc.rd) 
+                                                        :Table.FindOrCreateRefDomain(cx, c4.dataType);
+                                                    var rf = new TRef(c4.defpos, dn);
                                                     if (co.domain.kind == Qlx.REF)
                                                         ns += (oc.cp, rf);
                                                     else if (co.domain.kind == Qlx.SET && co.domain.elType is Domain se)

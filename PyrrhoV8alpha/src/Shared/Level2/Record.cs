@@ -349,15 +349,16 @@ namespace Pyrrho.Level2
                 if (ab.key().CompareTo(bb.key()) == 0) return false;
             return ab is null && bb is null;
         } */
-        internal virtual Context Add(Context cx, Table tt, TableRow now)
+        internal virtual Context Add(Context cx, Table tb, TableRow now)
         {
-            if (tt.defpos < 0)
+            if (tb.defpos < 0)
                 return cx;
-            for (var b = suT.First(); b != null; b = b.Next())   // update supertypes: extra values are harmless
+            for (var b = suT.First(); b != null; b = b.Next())   // update supertypes
                 if (cx.db.objects[b.key()] is Table ta
+                     && ta.defpos!=tb.defpos
                      && ta.tableRows[defpos]?.time != now.time)
                     cx = _Add(cx, ta, now);
-            cx = _Add(cx,tt,now); // this updates tableRows and indexes
+            cx = _Add(cx,tb,now); // this updates tableRows and indexes
             return cx;
         }
         internal Context _Add(Context cx, Table tt, TableRow now)
@@ -394,8 +395,8 @@ namespace Pyrrho.Level2
                             for (var d = se.First(); d != null; d = d.Next())
                                 if (sr.tableRows[d.Value()?.ToLong() ?? -1L] is TableRow dr)
                                     vs = Add(tt, vs, co, sr, dr, cx);
-            if (vs != now.vals)
-                now = new TableRow(now, tt.defpos, vs);
+            tt += (Table.Ser, tt.serial + 1);
+            now = new TableRow(now, tt.defpos, tt.serial, vs);
             if (cx.db is Transaction && tt.colRefs.Count > 0L && cx.next != null)
                 cx.next.checkEdges += (now.defpos, now);
             for (var xb = tt.indexes.First(); xb != null; xb = xb.Next())
@@ -424,6 +425,7 @@ namespace Pyrrho.Level2
                     cx.db += tt;
             }
             tt += now;
+            cx.db += tt;
             return tt;
         }
         /// <summary>
@@ -437,12 +439,11 @@ namespace Pyrrho.Level2
         /// <param name="cx"></param>
         /// <returns></returns>
         /// <exception cref="DBException"></exception>
-        CTree<long,TypedValue> Add(Table tt, CTree<long, TypedValue> vs, TableColumn tc, Table rt, TableRow rr, Context cx)
+        CTree<long, TypedValue> Add(Table tt, CTree<long, TypedValue> vs, TableColumn tc, Table rt, TableRow rr, Context cx)
         {
-            if (rr.tabledefpos != rt.defpos) // rr belongs to a subtype of rt
-                for (var b = rt.subtypes.First(); b != null; b = b.Next())
-                    if (cx._Ob(b.key()) is Table si && si.tableRows.Contains(rr.defpos))
-                        Add(tt, vs, tc, si, rr, cx);
+            for (var b = rt.subtypes.First(); b != null; b = b.Next())
+                if (cx._Ob(b.key()) is Table si && si.tableRows.Contains(rr.defpos))
+                    Add(tt, vs, tc, si, rr, cx);
             rt = (Table)(cx.db.objects[rt.defpos] ?? throw new PEException("PE217401"));
             var cn = rt.sindexes[rr.defpos] ?? CTree<long, CTree<long, bool>>.Empty;
             var cc = cn[tc.defpos] ?? CTree<long, bool>.Empty;
@@ -608,6 +609,10 @@ namespace Pyrrho.Level2
         public Record3(long tb, CTree<long, TypedValue> fl, long st, Level lv, long pp, Context cx)
             : base(Type.Record3, tb, fl, st, pp, cx)
         {
+            if (cx.db.objects[st] is Table nt)
+            {
+                tb = nt.defpos; st = -1L;
+            }
             _classification = lv;
         }
         /// <summary>
@@ -620,6 +625,10 @@ namespace Pyrrho.Level2
         public Record3(Type t, long tb, CTree<long, TypedValue> fl, long st, Level lv, long pp, Context cx)
             : base(t, tb, fl, st, pp, cx)
         {
+            if (cx.db.objects[st] is Table nt)
+            {
+                tb = nt.defpos; st = -1L;
+            }
             _classification = lv;
         }
         protected Record3(Record3 x, Writer wr) : base(x, wr)

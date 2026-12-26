@@ -50,6 +50,7 @@ namespace Pyrrho.Level3
             LastData = -258, // long
             MultiplicityIndexes = -467, // CTree<long,long> Column,Index
             RefCols = -271, // CTree<long,bool> TableColumn referencing this table 
+            Ser = -128,     // serial counter for committed records
             SysRefIndexes = -111, // CTree<long,CTree<long,CTree<long,bool>>>
                                   // referencedTable.sindexes[referencedrec][referencingcol][referencingrec]
             SystemPS = -265, //long (system-period specification)
@@ -77,6 +78,7 @@ namespace Pyrrho.Level3
         internal long applicationPS => (long)(mem[ApplicationPS] ?? -1L);
         internal long systemPS => (long)(mem[SystemPS] ?? -1L);
         internal CTree<long, bool> refCols => (CTree<long, bool>)(mem[RefCols] ?? CTree<long, bool>.Empty);
+        internal long serial => (long)(mem[Ser] ?? 0L);
         internal CTree<long, CTree<long, CTree<long, bool>>> sindexes =>
             (CTree<long, CTree<long, CTree<long, bool>>>)(mem[SysRefIndexes]
             ?? CTree<long, CTree<long, CTree<long, bool>>>.Empty);
@@ -1274,6 +1276,7 @@ namespace Pyrrho.Level3
             {
                 case Qlx.ARROWR:
                 case Qlx.ARROWBASE: q = Qlx.FROM; break;
+                case Qlx.LPAREN:
                 case Qlx.ARROWL:
                 case Qlx.RARROW: q = Qlx.TO; break;
                 case Qlx.ARROWBASETILDE:
@@ -1596,10 +1599,10 @@ namespace Pyrrho.Level3
                 var rf = new TRef(m, FindOrCreateRefDomain(cx, sd));
                 return new TRefSet(FindOrCreateDomain(cx,new Domain(-1L,Qlx.SET,rf.dataType))) + rf;
             }
-            if (cx._Ob(n.tableRow.tabledefpos) is Domain rd && FindOrCreateRefDomain(cx,rd) is Domain rt)
-                return new TRef(m, rt);
             if (ec.rd is Domain d && n.dataType.EqualOrStrongSubtypeOf(d))
                 return n;
+            if (cx._Ob(n.tableRow.tabledefpos) is Domain rd && FindOrCreateRefDomain(cx,rd) is Domain rt)
+                return new TRef(m, rt);
             throw new DBException("22G0V");
         }
         // return true if tc can connect bf to this with the given arrow (ab,ae)

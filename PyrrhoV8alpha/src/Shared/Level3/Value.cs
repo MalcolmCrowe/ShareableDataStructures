@@ -7983,36 +7983,27 @@ namespace Pyrrho.Level3
                         return new TReal(Math.Pow(v.ToDouble(), w.ToDouble()));
                     }
                 case Qlx.RANK: goto case Qlx.ROW_NUMBER;
-                case Qlx.RECORD: throw new PEException("71713");
-                /*        {
-                            var o1 = cx.obs[op1]?.Eval(cx) ?? TNull.Value;
-                            if (cx._Ob(cx.role.dbobjects[o1.ToString().ToUpper()]) is not Table tb)
-                                return TNull.Value;
-                            v = cx.obs[val]?.Eval(cx) ?? TNull.Value;
-                            if (tb.tableRows[v.ToInt()??-1L] is not TableRow tr)
-                                return TNull.Value;
-                            var sv = CList<(string, TypedValue)>.Empty;
-                            var si = CTree<string, int>.Empty;
-                            for (var b = tb.First(); b != null; b = b.Next())
-                            { 
-                                var p = b.value();
-                                if (cx.NameFor(p) is string n && tr.vals[p] is TypedValue tv)
-                                {
-                                    if (tb is Table et && et.metadata[Qlx.REFERENCES] is TSet ts)
-                                        for (var c = ts.First(); c != null; c = c.Next())
-                                            if (c.Value() is TConnector tc && tc.cp == p
-                                                && tc.cd is Table pt
-                                                && pt.tableRows[tv.ToInt() ?? -1L] is TableRow pr
-                                                && pt.FindPrimaryIndex(cx) is Index px
-                                                && px.MakeKey(pr.vals) is CList<TypedValue> cl
-                                                && cl[0] is TypedValue pv)
-                                                tv = pv;
-                                    sv += (n, tv);
-                                    si += (n, b.key());
-                                }
-                            }
-                            return new TDocument(sv,si);
-                        } */
+                case Qlx.RECORD: // Record serial number pseudocolumn
+                    {
+                        var vl = (QlValue?)cx.obs[val] ?? throw new PEException("PE1984");
+                        var vcx = new Context(cx);
+                        if (vl is not null)
+                        {
+                            vcx.result = cx.obs[vl.defpos] as RowSet;
+                            return new TRvv("");
+                        }
+                        vcx.result = cx.obs[from] as RowSet;
+                        var p = -1L;
+                        for (var b = (cx.cursors[from] as Cursor)?.Rec()?.First();
+                            b is not null; b = b.Next())
+                        {
+                            var t = b.value();
+                            p = t.ser;
+                        }
+                        if (p != -1L)
+                            return new TInt(p);
+                        return TNull.Value;
+                    }
                 case Qlx.RESTRICT:
                     if (fc == null)
                         break;
@@ -11734,7 +11725,7 @@ cx.obs[high] is not QlValue hi)
             m += (ObInfo._Names, dm.names);
             return m;
         }
-        internal static Table _Type(Table? dm, Context cx, CTree<string, QlValue> d, BTree<long, object>? m)
+        internal static Table _Type(Domain? dm, Context cx, CTree<string, QlValue> d, BTree<long, object>? m)
         {
             m ??= BTree<long,object>.Empty;
             if (dm is Table nt && dm.defpos >= 0)
@@ -11748,8 +11739,8 @@ cx.obs[high] is not QlValue hi)
                     nt = st.ForExtra(cx, m + (DocValue, d))??nt;
                 return nt;
             }
-            if (dm?.kind == Qlx.AMPERSAND)
-                return dm;
+      //      if (dm?.kind == Qlx.AMPERSAND)
+      //          return dm;
             Table r = dm?.ForExtra(cx, m + (DocValue, d)) ?? Domain.TypeSpec;
             if (r.defpos<0 && m[Before] is CTree<GqlNode,Qlx> bt)
                 for (var c=bt.First();c!=null;c=c.Next()) // && c.value()==Qlx.ARROWL ?
@@ -11865,7 +11856,7 @@ cx.obs[high] is not QlValue hi)
                 //          if (xn.domain.kind == Qlx.UNION)
                 if (vt._dataType.kind == Qlx.UNION)
                 {
-                    for (var b = vt._dataType.domain.alts.First(); b != null; b = b.Next())
+                    for (var b = vt._dataType.alts.First(); b != null; b = b.Next())
                         if (cx.db.objects[b.key().defpos] is Table at
                             && (cx.graphType is not TGraphType gt || gt.elementTypes.Contains(at.NameFor(cx))))
                             r += at.For(cx, ms, xn, ds);
