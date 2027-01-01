@@ -306,7 +306,7 @@ namespace Pyrrho.Level5
                             if (ed is EdgeType nt1)
                                 ds = nt1.For(cx, ms, xn, ds);
                             else if (ed.kind == Qlx.UNION)
-                                for (var c = ed.alts.First(); c != null; c = c.Next())
+                                for (var c = ed.operands.First(); c != null; c = c.Next())
                                     if (cx._Ob(c.key().defpos) is EdgeType ef)
                                         ds = ef.For(cx, ms, xn, ds);
                         }
@@ -625,7 +625,7 @@ namespace Pyrrho.Level5
                 if (sd is EdgeType se)
                     sd = null;
                 if (sd?.kind == Qlx.UNION)
-                    for (var c = sd.alts.First(); sd is null && c != null; c = c.Next())
+                    for (var c = sd.operands.First(); sd is null && c != null; c = c.Next())
                         if (cx._Ob(c.key().defpos) is EdgeType sf)
                             sd = sf;
                 sd ??= cx.FindTable(id)??dt;
@@ -918,9 +918,9 @@ namespace Pyrrho.Level5
                 else if (ed is not null && ed.defpos != defpos)
                 {
                     if (ed.kind == Qlx.EDGETYPE)
-                        ed = (Domain)cx.Add(UnionType(ed.defpos + 1L, ed, this));
+                        ed = (Domain)cx.Add(CompoundType(ed.defpos + 1L, Qlx.EDGETYPE, ed, this));
                     else if (ed.kind == Qlx.UNION)
-                        ed = (Domain)cx.Add(new Table(ed.defpos, ed.alts, cx.role.defpos));
+                        ed = (Domain)cx.Add(new Table(ed.defpos, ed.kind, ed.operands, cx.role.defpos));
                     else throw new PEException("PE20901");
                     ro += (Role.DBObjects, ro.dbobjects + (nm, ed.defpos));
                     cx.db += ed;
@@ -1209,7 +1209,7 @@ namespace Pyrrho.Level5
                         return EdgeSubTypeOf(cx,ed);
                     if (d.kind == Qlx.UNION)
                     {
-                        for (var c = d.alts.First(); c != null; c = c.Next())
+                        for (var c = d.operands.First(); c != null; c = c.Next())
                             if (cx._Ob(c.key().defpos) is EdgeType ee
                                 && EdgeSubTypeOf(cx, ee) is null)
                                 return null;

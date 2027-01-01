@@ -283,7 +283,7 @@ namespace Pyrrho.Level2
                 Physical.Type.PSchema => new PSchema(this),
                 //       Physical.Type.PGraph => new PGraph(this),
                 Physical.Type.PGraphType => new PGraphType(this),
-                Physical.Type.PUnion => new PUnion(this),
+                Physical.Type.PUnion => new PCompound(this),
                 _ => throw new PEException("PE35"),
             };
             p.Deserialise(this);

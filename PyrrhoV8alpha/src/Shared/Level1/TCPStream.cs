@@ -1156,7 +1156,7 @@ namespace Pyrrho.Level1
                 var cm = "";
                 for (var b = rec.First(); b != null; b = b.Next())
                     if (cx.db.objects[b.value().tabledefpos] is Domain rd) {
-                        if (rd.alts.Count==0 && rd.infos[ro.defpos] is ObInfo od &&
+                        if (rd.operands.Count==0 && rd.infos[ro.defpos] is ObInfo od &&
                             od.metadata.Contains(Qlx.ENTITY))
                         {
                             var tr = b.value();
@@ -1168,7 +1168,7 @@ namespace Pyrrho.Level1
                             sb.Append('/');
                             sb.Append(tr.ppos);
                         }
-                        for (var c = rd?.alts.First();
+                        for (var c = rd?.operands.First();
                             c != null; c = c.Next())
                             if (c.key() is DBObject ob && ob.infos[ro.defpos] is ObInfo md &&
                                     md.metadata.Contains(Qlx.ENTITY))

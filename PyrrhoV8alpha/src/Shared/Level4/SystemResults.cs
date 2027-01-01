@@ -422,7 +422,7 @@ namespace Pyrrho.Level4
             RoleTriggerResults();
             RoleTriggerUpdateColumnResults();
             RoleTypeResults();
-            RoleUnionResults();
+            RoleCompoundTypeResults();
             RoleViewResults();
             SysRoleResults();
             SysUserResults();
@@ -523,7 +523,7 @@ namespace Pyrrho.Level4
                 case "Role$Trigger": return RoleTriggerBookmark.New(_cx, res);
                 case "Role$TriggerUpdateColumn": return RoleTriggerUpdateColumnBookmark.New(_cx, res);
                 case "Role$Type": return RoleTypeBookmark.New(_cx, res);
-                case "Role$Union": return RoleUnionBookmark.New(_cx, res);
+                case "Role$Union": return RoleCompoundTypeBookmark.New(_cx, res);
                 case "Role$View": return RoleViewBookmark.New(_cx, res);
                 case "Sys$Role": return SysRoleBookmark.New(_cx, res);
                 case "Sys$RoleUser": return SysRoleUserBookmark.New(_cx, res);
@@ -4596,29 +4596,66 @@ namespace Pyrrho.Level4
                 throw new NotImplementedException();
             }
         }
-        static void RoleUnionResults()
+        static void RoleCompoundTypeResults()
         {
-
+            var t = new SystemTable("Role$CompoundType");
+            t += new SystemTableColumn(t, "Ref", Char, 0);
+            t += new SystemTableColumn(t, "Name", Char, 0);
+            t += new SystemTableColumn(t, "Op", Char, 0);
+            t += new SystemTableColumn(t, "Operands", SetType, 0); // of references
+            t.Add();
         }
-        internal class RoleUnionBookmark : SystemBookmark
+        internal class RoleCompoundTypeBookmark : SystemBookmark
         {
-            public RoleUnionBookmark(Context cx, SystemRowSet r, int pos, long dpos, long pp, TRow rw) : base(cx, r, pos, dpos, pp, rw)
+            readonly ABookmark<long, object> _bmk;
+            public RoleCompoundTypeBookmark(Context cx, SystemRowSet r, int pos, ABookmark<long, object> bmk) 
+                : base(cx, r, pos, bmk.key(), 0L, _Value(cx,r,bmk.key(),bmk.value()))
             {
+                _bmk = bmk;
             }
 
             internal static Cursor? New(Context cx, SystemRowSet res)
             {
-                throw new NotImplementedException();
+                if (cx.role is not Role ro)
+                    throw new PEException("PE49520");
+                for (var bmk = cx.db.objects.PositionAt(0); bmk != null; bmk = bmk.Next())
+                    if (bmk.value() is View v && v.infos[ro.defpos] is not null)
+                    {
+                        var rb = new RoleCompoundTypeBookmark(cx, res, 0, bmk);
+                        if (rb.Match(res) && Eval(res.where, cx))
+                            return rb;
+                    }
+                return null;
             }
 
             protected override Cursor? _Next(Context cx)
             {
-                throw new NotImplementedException();
+                if (cx.role is not Role ro)
+                    throw new PEException("PE49521");
+                for (var bmk = _bmk.Next(); bmk != null; bmk = bmk.Next())
+                    if (bmk.value() is View v && v.infos[ro.defpos] is not null)
+                    {
+                        var rb = new RoleCompoundTypeBookmark(cx, res, _pos + 1, bmk);
+                        if (rb.Match(res) && Eval(res.where, cx))
+                            return rb;
+                    }
+                return null;
             }
 
             protected override Cursor? _Previous(Context cx)
             {
                 throw new NotImplementedException();
+            }
+            static TRow _Value(Context cx, SystemRowSet rs, long pp, object ob)
+            {
+                var ro = cx.role ?? throw new PEException("PE0459");
+                var sb = new StringBuilder();
+                var t = (Table)ob;
+                var oi = t.infos[ro.defpos];
+                Enforcement.Append(sb, t.enforcement);
+                return new TRow(rs,
+                    new TChar(oi?.name ?? ""),
+                    new TChar(sb.ToString()));
             }
         }
         /// <summary>

@@ -30,7 +30,6 @@ namespace Pyrrho.Level3
     {
         internal const long
             Aggs = -191, // CTree<long,bool> QlValue
-            Alts = -91, // CTree<Domain,bool> Domain
             Charset = -71, // Pyrrho.CharSet
             ColRefs = -145, // CTree<long,CTree<long,bool>> Referenced domain REFerencing column in this Domain (or REF SET)
             Constraints = -72,  // CTree<long,bool> DBObjects 
@@ -45,6 +44,7 @@ namespace Pyrrho.Level3
             Kind = -80, // Qlx
             Optional = -81, // bool
             NullsFirst = -82, // bool
+            _Operands = -91, // CTree<Domain,bool> Domain
             _OrderCategory = -83, // OrderCategory
             OrderFunc = -84, // Procedure
             Precision = -85, // int
@@ -118,12 +118,12 @@ namespace Pyrrho.Level3
             RefSet = new Domain(--_uid, SetType.mem + (Element, Ref));
             IntSet = new Domain(--_uid, SetType.mem + (Element, Int));
             Multiset = new StandardDataType(Qlx.MULTISET, OrderCategory.None, Content);
-            Collection = UnionType(--_uid, Array, Multiset);
+            Collection = CompoundType(--_uid, Qlx.UNION, Array, Multiset);
             Cursor = new StandardDataType(Qlx.CURSOR);
-            UnionNumeric = UnionType(--_uid, Int, _Numeric, Real);
-            UnionDate = UnionType(--_uid, Date, Timespan, Timestamp, Interval);
-            UnionDateNumeric = UnionType(--_uid, Date, Timespan, Timestamp, Interval, Int, _Numeric, Real);
-            Comparable = UnionType(--_uid, Date, Timespan, Timestamp, Interval, Int, _Numeric, Real, Char);
+            UnionNumeric = CompoundType(--_uid, Qlx.UNION, Int, _Numeric, Real);
+            UnionDate = CompoundType(--_uid, Qlx.UNION, Date, Timespan, Timestamp, Interval);
+            UnionDateNumeric = CompoundType(--_uid, Qlx.UNION, Date, Timespan, Timestamp, Interval, Int, _Numeric, Real);
+            Comparable = CompoundType(--_uid, Qlx.UNION, Date, Timespan, Timestamp, Interval, Int, _Numeric, Real, Char);
             Exception = new StandardDataType(Qlx.HANDLER);
             Period = new StandardDataType(Qlx.PERIOD);
             Document = new StandardDataType(Qlx.DOCUMENT); // Pyrrho 5.1
@@ -179,8 +179,8 @@ namespace Pyrrho.Level3
         public Procedure? orderFunc => (Procedure?)mem[OrderFunc];
         public CTree<long, bool> aggs =>
             (CTree<long, bool>?)mem[Aggs] ?? CTree<long, bool>.Empty;
-        public CTree<Domain, bool> alts =>
-            (CTree<Domain, bool>)(mem[Alts] ?? CTree<Domain, bool>.Empty);
+        public CTree<Domain, bool> operands =>
+            (CTree<Domain, bool>)(mem[_Operands] ?? CTree<Domain, bool>.Empty);
         public OrderCategory orderflags => (OrderCategory)(mem[_OrderCategory] ?? OrderCategory.None);
         internal CTree<long, CTree<long,bool>> colRefs => 
             (CTree<long, CTree<long,bool>>)(mem[ColRefs] ?? CTree<long, CTree<long, bool>>.Empty);
@@ -214,11 +214,11 @@ namespace Pyrrho.Level3
         /// </summary>
         /// <param name="dp"></param>
         /// <param name="u">A list of pattern domains</param>
-        internal Domain(long dp, CTree<Domain, bool> u, long role=-502, BTree<long,object>? m=null)
-            : this(dp, _Mem(role,u) + (Kind, Qlx.UNION) + (Alts, u))
+        internal Domain(long dp, Qlx op, CTree<Domain, bool> u, long role=-502, BTree<long,object>? m=null)
+            : this(dp, _Mem(dp,op,u) + (Kind, op) + (_Operands, u))
         { }
         public Domain(long dp, Qlx t, CTree<Domain, bool> u, long role)
-    : this(dp, BTree<long, object>.Empty + (Kind, t) + (Under, u) + (Definer,role))
+    : this(dp, BTree<long, object>.Empty + (Kind, t) + (_Mem(t), u) + (Definer,role))
         {
             for (var b = u.First(); b != null; b = b.Next())
                 if (b.key().defpos > 0)
@@ -246,6 +246,10 @@ namespace Pyrrho.Level3
         {
             if (kind == Qlx.TYPE && this is not UDType)
                 throw new PEException("PE8881");
+        }
+        static long _Mem(Qlx t)
+        {
+            return t switch { Qlx.UNION or Qlx.INTERSECTION or Qlx.NOT => _Operands, _ => Under };
         }
         static BTree<long, object> _Mem(Context cx, Qlx t, BList<DBObject> vs, int ds)
         {
@@ -282,7 +286,7 @@ namespace Pyrrho.Level3
                 m += (Display, ds);
             return m;
         }
-        protected static BTree<long, object> _Mem(long role, CTree<Domain, bool> a)
+        protected static BTree<long, object> _Mem(long lp, Qlx op, CTree<Domain, bool> a)
         {
             var ns = Names.Empty;
             var rc = CTree<long, bool>.Empty;
@@ -291,7 +295,7 @@ namespace Pyrrho.Level3
                 if (b.key() is Domain d)
                 {
                     ns += d.names;
-                    if (d.infos[role] is ObInfo di)
+                    if (d.infos[lp] is ObInfo di)
                         ns += di.names;
                     if (d is Table t)
                     {
@@ -305,12 +309,12 @@ namespace Pyrrho.Level3
                 }
             return BTree<long,object>.Empty + (ObInfo._Names, ns)+(ColRefs, cr);
         }
-        internal static Domain UnionType(long lp, params Domain[] u)
+        internal static Domain CompoundType(long lp, Qlx op,  params Domain[] u)
         {
             var a = CTree<Domain, bool>.Empty;
             for (var i = 0; i < u.Length; i++)
                 a += (u[i], true);
-            return new Domain(lp, a);
+            return new Domain(lp, op, a);
         }
         internal Domain Scalar(Context cx)
         {
@@ -476,9 +480,9 @@ ColsFrom(Context cx, long dp, CTree<int,long> rt, CTree<long, Domain> rs, CTree<
             if (n!="" && wr.cx.role.dbobjects[n] is long p)
                 return p;
             Physical pp;
-            pp = (kind==Qlx.UNION)?new PUnion(alts,wr.Length,wr.cx):new PDomain(this, wr.Length, wr.cx);
+            pp = (kind==Qlx.UNION)?new PCompound(operands,wr.Length,wr.cx):new PDomain(this, wr.Length, wr.cx);
             pp = pp._Commit(wr, tr);
-            if (pp is PUnion pu && pu.domain is not null)
+            if (pp is PCompound pu && pu.domain is not null)
                 wr.cx.db+= (Database.Types,wr.cx.db.types + (pu.domain, pp.ppos));
     //        if (pp is PDomain pd && pd.dataType.kind==Qlx.REF && pd.dataType.elType is not null)
     //            wr.cx.db += (Database.Types, wr.cx.db.types + (pd.dataType.elType, pp.ppos));
@@ -791,10 +795,10 @@ ColsFrom(Context cx, long dp, CTree<int,long> rt, CTree<long, Domain> rs, CTree<
                 }
                 sb.Append(')');
             }
-            if (alts != CTree<Domain, bool>.Empty)
+            if (operands != CTree<Domain, bool>.Empty)
             {
                 var cm = " alts (";
-                for (var b = alts.First(); b != null; b = b.Next())
+                for (var b = operands.First(); b != null; b = b.Next())
                 {
                     sb.Append(cm); cm = ","; sb.Append(b.key());
                 }
@@ -841,7 +845,7 @@ ColsFrom(Context cx, long dp, CTree<int,long> rt, CTree<long, Domain> rs, CTree<
                     if (o is double) return true;
                     goto case Qlx.NUMERIC;
                 case Qlx.UNION:
-                    for (var b = alts.First(); b != null; b = b.Next())
+                    for (var b = operands.First(); b != null; b = b.Next())
                         if (b.key() is Domain d && d.CanBeAssigned(o))
                             return true;
                     return false;
@@ -1112,7 +1116,7 @@ ColsFrom(Context cx, long dp, CTree<int,long> rt, CTree<long, Domain> rs, CTree<
         internal override BTree<long, TableRow> For(Context cx, MatchStatement ms, GqlNode xn, BTree<long, TableRow>? ds)
         {
             ds ??= BTree<long, TableRow>.Empty;
-            for (var b = alts.First(); b != null; b = b.Next())
+            for (var b = operands.First(); b != null; b = b.Next())
                 if (cx._Ob(b.key().defpos) is Table nt)
                     ds = nt.For(cx, ms, xn, ds);
             return ds;
@@ -1122,7 +1126,7 @@ ColsFrom(Context cx, long dp, CTree<int,long> rt, CTree<long, Domain> rs, CTree<
             int j = 1;
             if (kind == Qlx.REF)
                 return (-1,this);
-            for (var b = alts.First(); b != null; b = b.Next(), j++)
+            for (var b = operands.First(); b != null; b = b.Next(), j++)
                 if (b.key().EqualOrStrongSubtypeOf(dt) || (b.key().elType?.EqualOrStrongSubtypeOf(dt) == true))
                     return (j, b.key());
             return (-1, dt);
@@ -1158,23 +1162,23 @@ ColsFrom(Context cx, long dp, CTree<int,long> rt, CTree<long, Domain> rs, CTree<
             var dk = Equivalent(dt.kind);
             if (dk == Qlx.CONTENT || dk == Qlx.Null)
                 return true;
-            if (alts!=CTree<Domain,bool>.Empty && dt.alts == CTree<Domain,bool>.Empty)
+            if (operands!=CTree<Domain,bool>.Empty && dt.operands == CTree<Domain,bool>.Empty)
             {
-                for (var b = alts.First(); b != null; b = b.Next())
+                for (var b = operands.First(); b != null; b = b.Next())
                     if (b.key() is Domain dm && dt.EqualOrStrongSubtypeOf(dm))
                         return true;
                 return false;
             }
-            if (alts!=CTree<Domain,bool>.Empty && dt.alts!=CTree<Domain,bool>.Empty)
+            if (operands!=CTree<Domain,bool>.Empty && dt.operands!=CTree<Domain,bool>.Empty)
             {
-                for (var b = alts.First(); b != null; b = b.Next())
-                    if (b.key() is Domain dm && !dt.alts.Contains(dm))
+                for (var b = operands.First(); b != null; b = b.Next())
+                    if (b.key() is Domain dm && !dt.operands.Contains(dm))
                         return false;
                 return true;
             }
-            if (dt.alts != CTree<Domain,bool>.Empty)
+            if (dt.operands != CTree<Domain,bool>.Empty)
             {
-                for (var b = dt.alts.First(); b != null; b = b.Next())
+                for (var b = dt.operands.First(); b != null; b = b.Next())
                     if (b.key() is Domain dm && EqualOrStrongSubtypeOf(dm))
                         return true;
                 return false;
@@ -1238,7 +1242,7 @@ ColsFrom(Context cx, long dp, CTree<int,long> rt, CTree<long, Domain> rs, CTree<
                         wr.PutLong(d.defpos);
                         return;
                     }
-                    for (var b = nt.alts.First(); b != null; b = b.Next())
+                    for (var b = nt.operands.First(); b != null; b = b.Next())
                         if (EqualOrStrongSubtypeOf(b.key()) && wr.cx.db.Find(this) is Domain a)
                         {
                             PutDataType(a, wr);
@@ -1530,8 +1534,8 @@ ColsFrom(Context cx, long dp, CTree<int,long> rt, CTree<long, Domain> rs, CTree<
                 return 1;
             if (bb != null)
                 return -1;
-            var aa = that.alts.First();
-            var a = alts.First();
+            var aa = that.operands.First();
+            var a = operands.First();
             for (; c == 0 && aa != null && a != null; a = a.Next(), aa = aa.Next())
                 c = Comp(a.key(), aa.key());
             if (c != 0)
@@ -1561,7 +1565,7 @@ ColsFrom(Context cx, long dp, CTree<int,long> rt, CTree<long, Domain> rs, CTree<
                     if (elType is null) return -1;
                     return elType.CompareTo(that.elType);
                 case Qlx.UNION:
-                    return alts.CompareTo(that.alts);
+                    return operands.CompareTo(that.operands);
                 case Qlx.TABLE:
                 case Qlx.ROW:
                     return rowType.CompareTo(that.rowType);
@@ -1891,7 +1895,7 @@ ColsFrom(Context cx, long dp, CTree<int,long> rt, CTree<long, Domain> rs, CTree<
                     }
                 case Qlx.UNION:
                     {
-                        for (var bb = alts.First(); bb != null; bb = bb.Next())
+                        for (var bb = operands.First(); bb != null; bb = bb.Next())
                             if (bb.key() is Domain dt)
                                 if (dt.CanBeAssigned(a) && dt.CanBeAssigned(b))
                                     return dt.Compare(a, b);
@@ -1950,16 +1954,16 @@ ColsFrom(Context cx, long dp, CTree<int,long> rt, CTree<long, Domain> rs, CTree<
                 return true;
             if (dt.EqualOrStrongSubtypeOf(this))
                 return true;
-            if (alts!=CTree<Domain,bool>.Empty && dt.alts != CTree<Domain, bool>.Empty)
+            if (operands!=CTree<Domain,bool>.Empty && dt.operands != CTree<Domain, bool>.Empty)
             {
-                for (var b = alts.First(); b != null; b = b.Next())
-                    if (dt.alts.Contains(b.key()))
+                for (var b = operands.First(); b != null; b = b.Next())
+                    if (dt.operands.Contains(b.key()))
                         return true;
                 return false;
             }
-            if (alts != CTree<Domain, bool>.Empty && dt != Content)
+            if (operands != CTree<Domain, bool>.Empty && dt != Content)
             {
-                for (var b = alts.First(); b != null; b = b.Next())
+                for (var b = operands.First(); b != null; b = b.Next())
                     if (b.key().CanTakeValueOf(dt))
                         return true;
                 return false;
@@ -2992,9 +2996,9 @@ ColsFrom(Context cx, long dp, CTree<int,long> rt, CTree<long, Domain> rs, CTree<
             for (var b = constraints?.First(); b != null; b = b.Next())
                 if (cx.obs[b.key()]?.Eval(cx.ForConstraintParse()) != TBool.True)
                     throw new DBException("22211");
-            if (alts!=CTree<Domain,bool>.Empty)
+            if (operands!=CTree<Domain,bool>.Empty)
             {
-                for (var b = alts.First(); b != null; b = b.Next())
+                for (var b = operands.First(); b != null; b = b.Next())
                 {
                     var d = b.key();
                     if (d.kind == Qlx.REF)
@@ -3448,7 +3452,7 @@ ColsFrom(Context cx, long dp, CTree<int,long> rt, CTree<long, Domain> rs, CTree<
             switch (Equivalent(kind))
             {
                 case Qlx.UNION:
-                    for (var b = alts.First(); b != null; b = b.Next())
+                    for (var b = operands.First(); b != null; b = b.Next())
                     {
                         var du = b.key();
                         if (du.Coerce(cx, ob) is TypedValue t0)
@@ -3949,7 +3953,7 @@ ColsFrom(Context cx, long dp, CTree<int,long> rt, CTree<long, Domain> rs, CTree<
             if (kind == Qlx.REF && sm.Length==0)
             { sb.Append(' '); sb.Append(elType?.NameFor(cx)); }
             else if (kind == Qlx.UNION)
-                for (var b = alts.First(); b != null; b = b.Next())
+                for (var b = operands.First(); b != null; b = b.Next())
                 {
                     sb.Append(cm); cm = ",";
                     b.key().DomainJson(cx, sb, sm);
@@ -3962,7 +3966,6 @@ ColsFrom(Context cx, long dp, CTree<int,long> rt, CTree<long, Domain> rs, CTree<
         }
         internal virtual void DomainJson(Context cx, StringBuilder sb)
         {
-            var cm = "";
             switch (Equivalent(kind))
             {
                 case Qlx.INTEGER:
@@ -4074,9 +4077,9 @@ ColsFrom(Context cx, long dp, CTree<int,long> rt, CTree<long, Domain> rs, CTree<
                 return Scalar(cx).Eval(lp, cx, a, op, b);
             if (op == Qlx.NO)
                 return Coerce(cx, a);
-            if (a is TUnion au)
+            if (a is TCompound au)
                 a = au.LimitToValue(cx, lp); // a coercion possibly
-            if (b is TUnion bu)
+            if (b is TCompound bu)
                 b = bu.LimitToValue(cx, lp);
             var knd = Equivalent(kind);
             var ak = Equivalent(a.dataType.kind);
@@ -4478,19 +4481,19 @@ ColsFrom(Context cx, long dp, CTree<int,long> rt, CTree<long, Domain> rs, CTree<
                 return dt;
             }
             if (ki == Qlx.UNION && dk != Qlx.UNION)
-                for (var b = alts.First(); b != null; b = b.Next())
+                for (var b = operands.First(); b != null; b = b.Next())
                     if (b.key() is Domain dm && dm.Constrain(cx, lp, dt).kind != Qlx.Null)
                         return dm;
             if (ki != Qlx.UNION && dk == Qlx.UNION)
-                for (var b = dt.alts.First(); b != null; b = b.Next())
+                for (var b = dt.operands.First(); b != null; b = b.Next())
                     if (b.key() is Domain dm && dm.Constrain(cx, lp, this).kind != Qlx.Null)
                         return this;
             if (ki == Qlx.UNION && dk == Qlx.UNION)
             {
                 var nt = CTree<Domain, bool>.Empty;
-                for (var b = alts.First(); b != null; b = b.Next())
+                for (var b = operands.First(); b != null; b = b.Next())
                     if (b.key() is Domain db)
-                        for (var c = dt.alts.First(); c != null; c = c.Next())
+                        for (var c = dt.operands.First(); c != null; c = c.Next())
                             if (c.key() is Domain dc)
                             {
                                 var u = db.Constrain(cx, lp, dc);
@@ -4501,7 +4504,7 @@ ColsFrom(Context cx, long dp, CTree<int,long> rt, CTree<long, Domain> rs, CTree<
                     return Null;
                 if (nt.Count == 1)
                     return nt.First()?.key() ?? Null;
-                return (Domain)cx.Add(new Domain(cx.GetUid(), nt));
+                return (Domain)cx.Add(new Domain(cx.GetUid(), Qlx.UNION, nt));
             }
             else if (elType is not null && ce is not null)
                 r = (Domain)cx.Add(new Domain(cx.GetUid(), kind, elType.LimitBy(cx, lp, ce)));
@@ -4937,7 +4940,7 @@ ColsFrom(Context cx, long dp, CTree<int,long> rt, CTree<long, Domain> rs, CTree<
         {
             if (EqualOrStrongSubtypeOf(dc.rd))
                 return true;
-            for (var b = dc.rd.alts.First(); b != null; b = b.Next())
+            for (var b = dc.rd.operands.First(); b != null; b = b.Next())
                 if (EqualOrStrongSubtypeOf(b.key()))
                     return true;
             return false;
@@ -4946,7 +4949,7 @@ ColsFrom(Context cx, long dp, CTree<int,long> rt, CTree<long, Domain> rs, CTree<
         {
             var r = CTree<long, CTree<long,bool>>.Empty;
             if (kind == Qlx.UNION)
-                for (var b = alts.First(); b != null; b = b.Next())
+                for (var b = operands.First(); b != null; b = b.Next())
                 {
                     if (b.key() is Table it && it.colRefs.Count > 1L)
                         r += it.colRefs;
@@ -4975,7 +4978,7 @@ ColsFrom(Context cx, long dp, CTree<int,long> rt, CTree<long, Domain> rs, CTree<
         internal virtual BTree<long, TableColumn> FindProps(Context cx,string ident)
         {
             var r = BTree<long,TableColumn>.Empty;
-            for (var b = alts.First(); b != null; b = b.Next())
+            for (var b = operands.First(); b != null; b = b.Next())
                 if (cx.db.objects[b.key().defpos] is Domain d)
                     r += d.FindProps(cx, ident);
             return r;
@@ -5561,7 +5564,7 @@ ColsFrom(Context cx, long dp, CTree<int,long> rt, CTree<long, Domain> rs, CTree<
     : base(dp, _Mem(nm, lp, dt, m, cx))
         { }
         public UDType(Ident pn, CTree<Domain, bool> u, long dp, long role)
-    : base(dp, new BTree<long,object>(Alts,u) + (Kind, Qlx.UNION) + (Infos,new BTree<long,ObInfo>(role,new ObInfo(pn.ident))))
+    : base(dp, new BTree<long,object>(_Operands,u) + (Kind, Qlx.UNION) + (Infos,new BTree<long,ObInfo>(role,new ObInfo(pn.ident))))
         { }
         static BTree<long, object> _Mem(string nm, long lp, Table dt, BTree<long, object> m, Context cx)
         {
@@ -5851,16 +5854,16 @@ ColsFrom(Context cx, long dp, CTree<int,long> rt, CTree<long, Domain> rs, CTree<
                 return true;
             if (dt.defpos < 0 && (kind == dt.kind || (kind == Qlx.EDGETYPE && dt.kind == Qlx.NODETYPE)))
                 return true;
+            for (var b = super.First(); b != null; b = b.Next())
+                if (b.key().EqualOrStrongSubtypeOf(dt))
+                    return true;
             if (dt.kind == Qlx.UNION)
             {
-                for (var b = dt.alts.First(); b != null; b = b.Next())
+                for (var b = dt.operands.First(); b != null; b = b.Next())
                     if (b.key() is Domain dm && EqualOrStrongSubtypeOf(dm))
                         return true;
                 return false;
             }
-            for (var b = super.First(); b != null; b = b.Next())
-                if (b.key().EqualOrStrongSubtypeOf(dt))
-                    return true;
             return false;
         }
         /// <summary>

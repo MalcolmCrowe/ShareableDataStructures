@@ -5780,7 +5780,7 @@ namespace Pyrrho.Level3
         {
             if (pn.defpos < 0 && xn.domain.kind == Qlx.UNION)
             {
-                for (var b = xn.domain.alts.First(); b != null; b = b.Next())
+                for (var b = xn.domain.operands.First(); b != null; b = b.Next())
                     if (b.key() is Table nl
                        && cx.graphType?.elementTypes.Contains(nl.NameFor(cx)) ==true)
                         ds = Traverse(cx, ms, xn, tr, cr, pd, nl, ctr, ds);
@@ -5806,7 +5806,7 @@ namespace Pyrrho.Level3
                     }
                     else if (xn.domain.kind == Qlx.UNION)
                     {
-                        for (var d = xn.domain.alts.First(); d != null; d = d.Next())
+                        for (var d = xn.domain.operands.First(); d != null; d = d.Next())
                             if (rt.EqualOrStrongSubtypeOf(d.key()) && d.key().representation.Contains(cc.defpos))
                             {
                                 var lm = tr.Contains(rt.defpos) ? tr[rt.defpos].Item1 : int.MaxValue;

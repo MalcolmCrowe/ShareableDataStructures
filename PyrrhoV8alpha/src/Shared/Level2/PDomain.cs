@@ -132,7 +132,7 @@ namespace Pyrrho.Level2
         /// <param name="r">Relocation information for positions</param>
         public override void Serialise(Writer wr) //LOCKED
 		{
-            if (domain.alts!=CTree<Domain,bool>.Empty)
+            if (domain.operands!=CTree<Domain,bool>.Empty)
                 throw new PEException("PE916");
             wr.PutString(domain.name);
             wr.PutInt((int)domain.kind);

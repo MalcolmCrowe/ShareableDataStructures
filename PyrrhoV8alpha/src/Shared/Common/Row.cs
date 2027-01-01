@@ -379,11 +379,11 @@ namespace Pyrrho.Common
         {
             var sb = new StringBuilder();
             sb.Append(DBObject.Uid(value));
-            sb.Append('[');
-            if (dataType.elType?.alts != CTree<Domain, bool>.Empty)
+            sb.Append(dataType.elType?.kind);  sb.Append(" [");
+            if (dataType.elType?.operands != CTree<Domain, bool>.Empty)
             {
                 var cm = "";
-                for (var b = dataType.elType?.alts.First(); b != null; b = b.Next())
+                for (var b = dataType.elType?.operands.First(); b != null; b = b.Next())
                 {
                     sb.Append(cm); cm = ",";
                     sb.Append(DBObject.Uid(b.key().defpos));
@@ -654,13 +654,13 @@ namespace Pyrrho.Common
         }
     }
     
-    internal class TUnion : TypedValue 
+    internal class TCompound : TypedValue 
     {
         internal readonly TypedValue value = TNull.Value;
-        internal TUnion(Domain dt, TypedValue v) : base(dt) { value = v;  }
+        internal TCompound(Domain dt, TypedValue v) : base(dt) { value = v;  }
         internal override TypedValue Fix(Context cx)
         {
-            return new TUnion((Domain)dataType.Fix(cx), 
+            return new TCompound((Domain)dataType.Fix(cx), 
                 value.Fix(cx));
         }
         internal override int? ToInt()
@@ -674,7 +674,7 @@ namespace Pyrrho.Common
         internal TypedValue LimitToValue(Context cx,long lp)
         {
             var ts = new List<Domain>();
-            for (var b = dataType.alts.First(); b != null; b = b.Next())
+            for (var b = dataType.operands.First(); b != null; b = b.Next())
             {
                 var dt = b.key();
                 if (dt.HasValue(cx,value))
@@ -684,7 +684,7 @@ namespace Pyrrho.Common
                 throw new DBException("22000",dataType);
             if (ts.Count == 1)
                 return ts[0].Coerce(cx,value);
-            return new TUnion(Domain.UnionType(lp, [.. ts]),value);
+            return new TCompound(Domain.CompoundType(lp, Qlx.UNION, [.. ts]),value);
         }
     }
     // shareable
@@ -1149,7 +1149,7 @@ namespace Pyrrho.Common
             ud = (NodeType)ud.New(cx.db.nextPos, ud.mem);
             Physical pt = (un==CTree<Domain,bool>.Empty)?
                 new PType(tt.name,ud,cx.db.nextPos,cx):
-                new PUnion(un,cx.db.nextPos, cx);
+                new PCompound(un,cx.db.nextPos, cx);
             cx.Add(pt);
             var ut = (cx._Ob(pt.ppos) as UDType) ?? throw new DBException("42105");
             return (UDType)(cx.Add(pt)??throw new DBException("42105"));

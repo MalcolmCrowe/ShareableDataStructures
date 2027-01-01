@@ -1882,7 +1882,7 @@ namespace Pyrrho.Level4
                 Mustbe(Qlx.EQL);
                 var lm = cx.Add(ParseSqlValue(m+(DBObject._Domain,Domain.Int))).defpos;
                 if (et?.kind == Qlx.UNION)
-                    for (var b = et.alts.First(); b != null; b = b.Next())
+                    for (var b = et.operands.First(); b != null; b = b.Next())
                         r += (b.key().defpos, (lm, ot));
                 else
                     r += (k, (lm, ot));
@@ -2517,7 +2517,7 @@ namespace Pyrrho.Level4
                         if (al.Count == 1L)
                             dm = (Table?)al.First()?.key();
                         else // make a union type
-                            dm = (Domain)cx.Add(new Domain(cx.GetUid(), al, cx.role.defpos));
+                            dm = (Domain)cx.Add(new Domain(cx.GetUid(), Qlx.UNION, al, cx.role.defpos));
                 }
                 if ((dm is null || dm.defpos<0) &&  dc.Count > 0L)
                 {
@@ -2549,7 +2549,7 @@ namespace Pyrrho.Level4
                         if (al.Count == 1L)
                             dm = (Table?)al.First()?.key();
                         else
-                            dm = (Domain)cx.Add(new Domain(cx.GetUid(), al, cx.role.defpos)); 
+                            dm = (Domain)cx.Add(new Domain(cx.GetUid(), Qlx.UNION, al, cx.role.defpos)); 
                 }
                 if (dc.Count==0L && bf!=null && ab!=Qlx.LBRACK && dm==Domain.TableType) // limit dm by arrow (ab,ae)?
                 {
@@ -2569,12 +2569,12 @@ namespace Pyrrho.Level4
                         if (al.Count == 1L)
                             dm = (Table)(al.First()?.key()??throw new PEException("PE42561"));
                         else
-                            dm = new Table(-1L, al, cx.role.defpos);
+                            dm = new Table(-1L, Qlx.UNION, al, cx.role.defpos);
                     if (bf.domain.defpos < 0 && bl.Count>0L) // constrain bf?
                         if (bl.Count == 1L && bl.First()?.key() is Domain bd)
                             cx.Add(bf + (DBObject._Domain, bd));
                         else
-                            cx.Add(bf + (DBObject._Domain, new Domain(-1L, bl, cx.role.defpos)));
+                            cx.Add(bf + (DBObject._Domain, new Domain(-1L, Qlx.UNION, bl, cx.role.defpos)));
                 }
                 // state M30
                 if (tok == Qlx.WHERE)
@@ -2615,12 +2615,14 @@ namespace Pyrrho.Level4
                     lxr.tgs = CTree<long, TGParam>.Empty;
                 }
                 cn = (lxr.val is TChar cl) ? cl.ToString() : "";
-                ba = Mustbe(Qlx.RPAREN, Qlx.TILDE, Qlx.RBRACKTILDE, Qlx.ARROW, 
+                ba = Mustbe(Qlx.LPAREN, Qlx.RPAREN, Qlx.TILDE, Qlx.RBRACKTILDE, Qlx.ARROW, 
                     Qlx.RARROWBASE, Qlx.RBRACK); // -> RPAREN if ln is null
                 r ??= cx.obs[id] as GqlReference;
                 po = ed?.PostConnect(cx, ba, Domain.TableType, cn)??TNull.Value; // ->Null if ln is null
                 if (po == TNull.Value && Match(Qlx.ARROWL, Qlx.ARROWR))
                     po = new TConnector(tok, "", Domain.TableType);
+                if (po == TNull.Value && Match(Qlx.TILDE))
+                    po = new TConnector(Qlx.WITH, "", Domain.TableType);
                 var le = (ln != null && cx.names[ln.ident].Item2 is long pl && pl >= 0L) ? pl : ln?.uid?? -1L;
                 if (r is null && dm is not null)
                 {
@@ -2713,7 +2715,7 @@ namespace Pyrrho.Level4
                     var al = new CTree<Domain, bool>(r, true);
                     Next();
                     al += (ParseLabelClause(dm), true);
-                    r = (ab == Qlx.VBAR) ? new Table(lp, al, cx.role.defpos)
+                    r = (ab == Qlx.VBAR) ? new Table(lp, Qlx.UNION, al, cx.role.defpos)
                         : (Table)(cx.Add(PType2.Create("" + lp, r, al, cx.db.nextStmt, cx.db.nextPos, cx))
                         ?? throw new DBException("42105"));
                 }
@@ -2729,10 +2731,11 @@ namespace Pyrrho.Level4
                 while (Match(Qlx.VBAR, Qlx.AMPERSAND))
                 {
                     var al = new CTree<Domain, bool>(r, true);
+                    var op = tok switch { Qlx.VBAR=>Qlx.UNION, Qlx.AMPERSAND=>Qlx.INTERSECTION,_=>Qlx.NO};
                     Next();
                     al += (ParseLabelClause(dm), true);
                     if (ab == Qlx.VBAR)
-                        r = new Table(lp, al, cx.role.defpos);
+                        r = new Table(lp, op, al, cx.role.defpos);
                     else
                     {
                         var found = false;
@@ -4912,14 +4915,14 @@ namespace Pyrrho.Level4
                 }
                 else
                 {
-                    var tu = new Table(-1L, xl, cx.role.defpos)
+                    var tu = new Table(-1L, Qlx.UNION, xl, cx.role.defpos)
                         + (DBObject.Infos, new BTree<long, ObInfo>(cx.role.defpos, new ObInfo(tn)));
                     var up = cx.db.types[tu];
                     if (up != 0L)
                         ct = (Domain)(cx._Ob(up) ?? throw new PEException("PE60664"));
                     else
                     {
-                        var pt = new PUnion(xl, xp, cx);
+                        var pt = new PCompound(xl, xp, cx);
                         cx.Add(pt);
                         tu = pt.domain ?? tu;
                         ct = (Domain?)cx.Add(tu) ?? throw new PEException("PE60665");

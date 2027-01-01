@@ -115,8 +115,8 @@ namespace Pyrrho.Level3
             : base(cx, rs, rt, ds, ii) { }
         internal Table(long dp, Context cx, CTree<long, Domain> rs, CTree<int, long> rt, int ds)
             : base(dp, cx, Qlx.TABLE, rs, rt, ds) { }
-        public Table(long dp, CTree<Domain, bool> u, long role)
-            : base(dp, _Mem(role,u) + (Kind,Qlx.TABLE))
+        public Table(long dp, Qlx op, CTree<Domain, bool> u, long role)
+            : base(dp, _Mem(role,op, u) + (Kind,Qlx.TABLE))
         { }
         internal Table(long dp, BTree<long, object> m) : base(dp, m)
         { }
@@ -1644,7 +1644,7 @@ namespace Pyrrho.Level3
             if (d is Table nt)
                 return BuildNodeTypeConnector(cx, tc, nt);
             else
-                for (var c = d.alts.First(); c != null; c = c.Next())
+                for (var c = d.operands.First(); c != null; c = c.Next())
                     if (c.key() is Table ct)
                         return BuildNodeTypeConnector(cx, tc, ct);
             throw new PEException("PE40721");
@@ -1896,7 +1896,7 @@ namespace Pyrrho.Level3
                         if (td is Table nt1)// && nt1.kind == kind)
                             ds = nt1.For(cx, ms, xn, ds);
                         else if (td.kind == Qlx.UNION)
-                            for (var c = td.alts.First(); c != null; c = c.Next())
+                            for (var c = td.operands.First(); c != null; c = c.Next())
                                 if (cx._Ob(c.key().defpos) is Table ef)
                                     ds = ef.For(cx, ms, xn, ds);
                 for (var b = cx.db.unlabelledNodeTypes.First(); b != null; b = b.Next())

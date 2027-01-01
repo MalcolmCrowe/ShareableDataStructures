@@ -3589,9 +3589,9 @@ namespace Pyrrho.Level3
         internal override Domain FindType(Context cx, Domain dt, Qlx q = Qlx.NO)
         {
             var vt = val.dataType;
-            if (dt.alts != CTree<Domain, bool>.Empty)
+            if (dt.operands != CTree<Domain, bool>.Empty)
             {
-                for (var b = dt.alts.First(); b != null; b = b.Next())
+                for (var b = dt.operands.First(); b != null; b = b.Next())
                     if (b.key().CanTakeValueOf(vt))
                         return FindType(cx, b.key(), q);
                 goto bad;
@@ -7518,7 +7518,7 @@ namespace Pyrrho.Level3
                                 }
                             case Qlx.UNION:
                                 {
-                                    var cs = vl.domain.alts;
+                                    var cs = vl.domain.operands;
                                     if (cs.Contains(Domain.Int))
                                         goto case Qlx.INTEGER;
                                     if (cs.Contains(Domain._Numeric))
@@ -11764,7 +11764,7 @@ cx.obs[high] is not QlValue hi)
             if (dt is Table u && u.defpos>0)
                 return u;
             string nm = "";
-            for (var c = dt.alts.First(); c != null; c = c.Next())
+            for (var c = dt.operands.First(); c != null; c = c.Next())
             {
                 if (cx.db.objects[c.key().defpos] is Table t)
                 {
@@ -11853,10 +11853,14 @@ cx.obs[high] is not QlValue hi)
             var a = (xn.postCon is TConnector xp)?xp.q:Qlx.NO;
             if (v is TTypeSpec vt && vt._dataType.defpos>0L)
             {
+                for (var b = vt._dataType.super.First(); b != null; b = b.Next())
+                    if (cx.db.objects[b.key().defpos] is Table at
+                        && (cx.graphType is not TGraphType gt || gt.elementTypes.Contains(at.NameFor(cx))))
+                        r += at.For(cx, ms, xn, ds);
                 //          if (xn.domain.kind == Qlx.UNION)
                 if (vt._dataType.kind == Qlx.UNION)
                 {
-                    for (var b = vt._dataType.alts.First(); b != null; b = b.Next())
+                    for (var b = vt._dataType.operands.First(); b != null; b = b.Next())
                         if (cx.db.objects[b.key().defpos] is Table at
                             && (cx.graphType is not TGraphType gt || gt.elementTypes.Contains(at.NameFor(cx))))
                             r += at.For(cx, ms, xn, ds);
@@ -11864,14 +11868,14 @@ cx.obs[high] is not QlValue hi)
                 }
                 var dm = cx.db.objects[vt._dataType.defpos] as Domain ?? throw new DBException("42107", cx.NameFor(domain.defpos) ?? "");
                 if (dm.defpos > 0)
-                    return dm.For(cx, ms, xn, ds);
+                    return dm.For(cx, ms, xn, ds); 
                 for (var b = cx.role.nodeTypes.First(); b != null; b = b.Next())
                     if (cx.db.objects[b.value()] is Table n  && CanConnect(n,a)
                       && (cx.graphType is not TGraphType gt || gt.elementTypes.Contains(n.NameFor(cx))))
                         r += n.For(cx, ms, xn, ds);
             }
             if (v.dataType.kind == Qlx.UNION)
-                for (var b = v.dataType.alts.First(); b != null; b = b.Next())
+                for (var b = v.dataType.operands.First(); b != null; b = b.Next())
                     if (b.key() is Table t
                        && (cx.graphType is not TGraphType gt || gt.elementTypes.Contains(t.NameFor(cx))))
                         r += t.For(cx, ms, xn, ds);
@@ -11907,7 +11911,7 @@ cx.obs[high] is not QlValue hi)
                     r1 = r1.Create(cx, (Table)b.key(), ap, ls, false);
                     ds += (b.key(), true);
                 }
-                return (GqlNode)cx.Add(r1 + (_Domain, new Table(cx.GetUid(), ds, cx.role.defpos)));
+                return (GqlNode)cx.Add(r1 + (_Domain, new Table(cx.GetUid(), Qlx.INTERSECTION, ds, cx.role.defpos)));
             }
             var nd = this;
             var nm = dt.NameFor(cx)??throw new PEException("PE66041");
@@ -12428,7 +12432,7 @@ cx.obs[high] is not QlValue hi)
                         }
                 if (ts.Count == 1L && ts.First()?.key() is Table dt)
                     return dt;
-                return new Table(-1L, ts, cx.role.defpos);
+                return new Table(-1L, Qlx.UNION, ts, cx.role.defpos);
             }
             if (dm is not Table et)
                 et = (Table)Domain.TypeSpec.Relocate(cx.GetUid());

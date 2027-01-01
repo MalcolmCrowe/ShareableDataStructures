@@ -241,7 +241,7 @@ namespace Pyrrho.Level4
                         {
                             Domain d = Domain.Content;
                             QlValue q = SqlNull.Value; 
-                            for (var a = gd.alts.First();a!=null;a=a.Next())
+                            for (var a = gd.operands.First();a!=null;a=a.Next())
                                 if (a.key().infos[role.defpos] is ObInfo ai && ai.names[nm].Item2 is long ap 
                                     && a.key().representation[ap] is Domain at)
                                 {
@@ -978,7 +978,7 @@ namespace Pyrrho.Level4
                     NestedStatement.Stms => _DepthLl((CList<long>)o, d),
                     ForwardReference.Subs => _DepthTVX((CTree<long, bool>)o, d),
                     ConditionalStatement.Then => Math.Max(((Executable)o).depth,d),
-                    Domain.Alts => _DepthTDb((CTree<Domain, bool>)o, d),
+                    Domain._Operands => _DepthTDb((CTree<Domain, bool>)o, d),
                     RestRowSetUsing.UsingCols => _DepthLl((CList<long>)o, d),
                     RowSet.UsingOperands => _DepthTVV((CTree<long, long>)o, d),
                     QlValue.Val => Math.Max(((QlValue)o).depth, d),
@@ -1709,7 +1709,7 @@ namespace Pyrrho.Level4
                         case ConditionalStatement.Then: v = ((Executable)v).Replaced(this); break;
                         case SqlTreatExpr.TreatExpr: v = Replaced((long)v); break;
                         case QueryStatement.Result: v = Replaced((long)v); break;
-                        case Domain.Alts: v = ReplacedTDb((CTree<Domain, bool>)v); break;
+                        case Domain._Operands: v = ReplacedTDb((CTree<Domain, bool>)v); break;
                         case RestRowSetUsing.UrlCol: v = Replaced((long)v); break;
                         case RestRowSetUsing.UsingCols: v = ReplacedLl((CList<long>)v); break;
                         case RowSet.UsingOperands: v = ReplacedTll((CTree<long, long>)v); break;
@@ -1817,7 +1817,7 @@ namespace Pyrrho.Level4
                         case GqlNode.After: v = FixTGq(v); break;
                         case RowSet.AggDomain: v = ((Domain)v).Fix(this); break;
                         case Domain.Aggs: v = FixTlb((CTree<long, bool>)v); break;
-                        case Domain.Alts: v = FixTDb((CTree<Domain, bool>)v); break;
+                        case Domain._Operands: v = FixTDb((CTree<Domain, bool>)v); break;
                         case SqlValueArray._Array: v = FixLl((CList<long>)v); break;
                         case SqlSelectArray.ArrayValuedQE: v = Fix((long)v); break;
                         case RowSet.Assig: v = FixTUb((CTree<UpdateAssignment, bool>)v); break;
@@ -2770,7 +2770,7 @@ namespace Pyrrho.Level4
                     throw new DBException("42000","Name cannot be empty");
                 if (schema == null)
                 {
-                    var es = graphType?._dataType.alts ?? CTree<Domain,bool>.Empty;
+                    var es = graphType?._dataType.operands ?? CTree<Domain,bool>.Empty;
                     var ee = (graphType?._dataType as GraphType)?.scenarii ?? CTree<long,TypedValue>.Empty;
                     var ge = graph?.scenarii ?? CTree<long,TypedValue>.Empty;
                     for (var b = role.dbobjects.First(); b != null; b = b.Next())

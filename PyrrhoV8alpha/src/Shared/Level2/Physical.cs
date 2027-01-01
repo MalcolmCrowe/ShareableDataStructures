@@ -841,36 +841,39 @@ namespace Pyrrho.Level2
         }
     }
 
-    internal class PUnion : Physical
+    internal class PCompound : Physical
     {
-        internal CTree<Domain,bool> alts = CTree<Domain,bool>.Empty;
+        internal Qlx op = Qlx.UNION;
+        internal CTree<Domain,bool> operands = CTree<Domain,bool>.Empty;
         internal Table? domain = null;
-        public PUnion(CTree<Domain,bool> a, long pp, Context cx)
+        public PCompound(CTree<Domain,bool> a, long pp, Context cx, Qlx o=Qlx.NO)
             : base(Type.PUnion, pp, cx.db) 
         {
-            alts = a;
+            if (o != Qlx.NO)
+                op = o;
+            operands = a;
         }
         /// <summary>
         /// Constructor: a object type from the file buffer
         /// </summary>
         /// <param name="bp">the buffer</param>
         /// <param name="pos">the buffer position</param>
-        public PUnion(Reader rdr) : this(Type.PUnion, rdr) { }
-        protected PUnion(Type t, Reader rdr) : base(t, rdr) { }
-        protected PUnion(PUnion x, Writer wr) : base(x, wr) 
+        public PCompound(Reader rdr) : this(Type.PUnion, rdr) { }
+        protected PCompound(Type t, Reader rdr) : base(t, rdr) { }
+        protected PCompound(PCompound x, Writer wr) : base(x, wr) 
         {
-            alts = wr.cx.FixTDb(x.alts);
+            operands = wr.cx.FixTDb(x.operands);
         }
         public override long Dependent(Writer wr, Transaction tr)
         {
-            for (var b = alts.First(); b != null; b = b.Next())
+            for (var b = operands.First(); b != null; b = b.Next())
             {
                 var p = (b.key().Fix(wr.cx) as Domain)?.Create(wr, tr)??throw new PEException("PE60621");
                 if (p != b.key().defpos)
                 { 
                     var d = (wr.cx.db.objects[p] as Domain) ?? throw new PEException("PE60622");
-                    alts -= b.key();
-                    alts += (d, true);
+                    operands -= b.key();
+                    operands += (d, true);
                 }
                 if (!Committed(wr, p)) return p;
             }
@@ -878,27 +881,29 @@ namespace Pyrrho.Level2
         }
         protected override Physical Relocate(Writer wr)
         {
-            return new PUnion(this, wr);
+            return new PCompound(this, wr);
         }
         public override void Serialise(Writer wr)
         {
-            wr.PutInt((int)alts.Count);
-            for (var b = alts.First(); b != null; b = b.Next())
+            wr.PutInt((int)op);
+            wr.PutInt((int)operands.Count);
+            for (var b = operands.First(); b != null; b = b.Next())
                 wr.PutLong(b.key().defpos);
             base.Serialise(wr);
         }
         public override void Deserialise(Reader rdr)
         {
+            op = (Qlx)rdr.GetInt();
             var n = rdr.GetInt();
             var a = CTree<Domain, bool>.Empty;
             for (var i = 0; i < n; i++)
                 a += (rdr.context.db.objects[rdr.GetLong()] as Domain??throw new PEException("PE60661"),true);
-            alts = a;
+            operands = a;
             base.Deserialise(rdr);
         }
         internal override DBObject? Install(Context cx)
         {
-            domain = new Table(ppos, alts, cx.role.defpos);
+            domain = new Table(ppos, op, operands, cx.role.defpos);
             cx.db += domain;
             return (Domain)cx.Add(domain??throw new PEException("PE10261"));
         }
@@ -906,7 +911,7 @@ namespace Pyrrho.Level2
         {
             var sb = new StringBuilder("PUnion");
             var cm = '[';
-            for (var b=alts.First();b!=null;b=b.Next())
+            for (var b=operands.First();b!=null;b=b.Next())
             {
                 sb.Append(cm); cm = ',';
                 var k = b.key().defpos;

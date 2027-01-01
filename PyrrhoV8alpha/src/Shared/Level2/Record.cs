@@ -471,9 +471,9 @@ namespace Pyrrho.Level2
                     if (dv.kind==Qlx.REF && dv.elType is Table nt 
                         && (cx.db.objects[nt.defpos] as Table)?.tableRows.Contains(v.ToLong() ?? -1L)==true)
                         continue;
-                    else if (dv.alts != CTree<Domain,bool>.Empty)
+                    else if (dv.operands != CTree<Domain,bool>.Empty)
                     {
-                        for (var b = dv.alts.First(); b != null; b = b.Next())
+                        for (var b = dv.operands.First(); b != null; b = b.Next())
                             if (cx.db.objects[b.key().defpos] is NodeType at 
                                 && at.tableRows.Contains(v.ToLong() ?? -1L))
                                 goto next;

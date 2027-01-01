@@ -221,7 +221,7 @@ namespace Pyrrho.Level2
                     for (var b=(ti.metadata[Qlx.REFERENCES] as TSet)?.First();b!=null;b=b.Next())
                         if (b.Value() is TConnector tc
                     && cx.db.objects[tc.cp] is TableColumn co
-                    && cx.db.objects[co.domain.alts.First()?.key().defpos ?? -1L] is Table rt1)
+                    && cx.db.objects[co.domain.operands.First()?.key().defpos ?? -1L] is Table rt1)
                         {
                             rt = rt1; // returning rt is silly: there may be several
                             var os = rt.sindexes;
